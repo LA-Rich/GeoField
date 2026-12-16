@@ -16,27 +16,37 @@ from mlx.utils import tree_flatten, tree_unflatten
 
 
 def newton_schulz_5(G: mx.array, eps: float = 1e-7) -> mx.array:
-    """5-step quintic Newton-Schulz orthogonalization of a 2D matrix G."""
-    assert G.ndim == 2
+    """5-step quintic Newton-Schulz orthogonalization of 2D (out, in) or 3D batched (E, out, in) matrices."""
+    assert G.ndim in (2, 3)
     a, b, c = 3.4445, -4.7750, 2.0315
     X = G.astype(mx.float32)
-    transposed = X.shape[0] > X.shape[1]
-    if transposed:
-        X = X.T
-    # Normalize spectral norm <= 1 via Frobenius norm
-    X = X / (mx.sqrt(mx.sum(X * X)) + eps)
-    # Run iterations in bfloat16/float32 (float32 is super fast on M3 Ultra & exact!)
-    for _ in range(5):
-        A = X @ X.T
-        B = b * A + c * (A @ A)
-        X = a * X + B @ X
-    if transposed:
-        X = X.T
+    if X.ndim == 2:
+        transposed = X.shape[0] > X.shape[1]
+        if transposed:
+            X = X.T
+        X = X / (mx.sqrt(mx.sum(X * X)) + eps)
+        for _ in range(5):
+            A = X @ X.T
+            B = b * A + c * (A @ A)
+            X = a * X + B @ X
+        if transposed:
+            X = X.T
+    else:
+        transposed = X.shape[1] > X.shape[2]
+        if transposed:
+            X = mx.swapaxes(X, -1, -2)
+        X = X / (mx.sqrt(mx.sum(X * X, axis=(-2, -1), keepdims=True)) + eps)
+        for _ in range(5):
+            A = X @ mx.swapaxes(X, -1, -2)
+            B = b * A + c * (A @ A)
+            X = a * X + B @ X
+        if transposed:
+            X = mx.swapaxes(X, -1, -2)
     return X.astype(G.dtype)
 
 
 class MuonAdamW:
-    """Hybrid Muon (for 2D hidden matrices) + AdamW (for embeddings, 1D params, s0)."""
+    """Hybrid Muon (for 2D hidden & 3D stacked MoE expert matrices) + AdamW (embeddings, engram, 1D, s0)."""
 
     def __init__(
         self,
@@ -58,14 +68,15 @@ class MuonAdamW:
 
     @staticmethod
     def _is_muon_param(name: str, param: mx.array) -> bool:
-        if param.ndim != 2:
-            return False
         low = name.lower()
-        # Embeddings & LM head stay on AdamW (standard Muon / Moonlight recipe!)
-        if "embed" in low or "lm_head" in low or "wte" in low or "conv_w" in low:
+        # Embeddings, LM head, Engram fact tables, MoE routers, conv_w, and s0 stay on AdamW!
+        if any(k in low for k in ("embed", "lm_head", "wte", "conv_w", "engram", "router", "s0")):
             return False
-        # Require sensible matrix shape
-        return min(param.shape) >= 16
+        if param.ndim == 2:
+            return min(param.shape) >= 16
+        if param.ndim == 3 and "expert" in low:
+            return min(param.shape[1], param.shape[2]) >= 16
+        return False
 
     def update(self, model, grads):
         self.step_count += 1
@@ -91,37 +102,41 @@ class MuonAdamW:
                 st = self.state.get(name)
                 if st is None:
                     buf = mx.zeros_like(p, dtype=mx.float32)
+                    master = p.astype(mx.float32)
                 else:
                     buf = st["buf"]
+                    master = st.get("master", p.astype(mx.float32))
                 g32 = g.astype(mx.float32)
                 buf = self.momentum * buf + g32
                 nesterov = g32 + self.momentum * buf
                 orth = newton_schulz_5(nesterov)
-                # Moonlight aspect-ratio RMS scaling: 0.2 * sqrt(max(rows, cols))
-                scale = 0.2 * math.sqrt(max(p.shape[0], p.shape[1]))
-                p32 = p.astype(mx.float32)
+                rows, cols = (p.shape[0], p.shape[1]) if p.ndim == 2 else (p.shape[1], p.shape[2])
+                scale = 0.2 * math.sqrt(max(rows, cols))
                 if wd > 0.0:
-                    p32 = p32 * (1.0 - muon_lr * wd)
-                p_next = (p32 - (muon_lr * scale) * orth).astype(p.dtype)
-                self.state[name] = {"buf": buf}
+                    master = master * (1.0 - muon_lr * wd)
+                master = master - (muon_lr * scale) * orth
+                p_next = master.astype(p.dtype)
+                self.state[name] = {"buf": buf, "master": master}
                 new_p[name] = p_next
             else:
                 st = self.state.get(name)
                 if st is None:
                     m = mx.zeros_like(p, dtype=mx.float32)
                     v = mx.zeros_like(p, dtype=mx.float32)
+                    master = p.astype(mx.float32)
                 else:
                     m, v = st["m"], st["v"]
+                    master = st.get("master", p.astype(mx.float32))
                 g32 = g.astype(mx.float32)
                 m = b1 * m + (1.0 - b1) * g32
                 v = b2 * v + (1.0 - b2) * (g32 * g32)
                 m_hat = m / bc1
                 v_hat = v / bc2
-                p32 = p.astype(mx.float32)
                 if wd > 0.0 and p.ndim >= 2:
-                    p32 = p32 * (1.0 - lr * wd)
-                p_next = (p32 - lr * m_hat / (mx.sqrt(v_hat) + self.eps)).astype(p.dtype)
-                self.state[name] = {"m": m, "v": v}
+                    master = master * (1.0 - lr * wd)
+                master = master - lr * m_hat / (mx.sqrt(v_hat) + self.eps)
+                p_next = master.astype(p.dtype)
+                self.state[name] = {"m": m, "v": v, "master": master}
                 new_p[name] = p_next
 
         model.update(tree_unflatten(list(new_p.items())))

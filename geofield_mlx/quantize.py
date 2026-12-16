@@ -32,6 +32,7 @@ def quantize_checkpoint(
     group_size: int = 64,
     quant_embed: bool = True,
     drop_mtp: bool = False,
+    moe_bits: int | None = None,
 ) -> dict:
     src = Path(src_dir)
     dst = Path(dst_dir)
@@ -55,6 +56,12 @@ def quantize_checkpoint(
         return False
 
     nn.quantize(model, group_size=group_size, bits=bits, class_predicate=_pred)
+    moe_quantized = False
+    moe_bits_use = moe_bits if moe_bits is not None else bits
+    for _, mod in model.named_modules():
+        if hasattr(mod, "quantize_experts"):
+            mod.quantize_experts(bits=moe_bits_use, group_size=group_size)
+            moe_quantized = True
     mx.eval(model.parameters())
 
     weights = dict(tree_flatten(model.parameters()))
@@ -73,6 +80,9 @@ def quantize_checkpoint(
         "source": str(src),
         "drop_mtp": drop_mtp,
     }
+    if moe_quantized:
+        qcfg["moe_bits"] = moe_bits_use
+        qcfg["moe_group_size"] = group_size
     (dst / "quant_config.json").write_text(json.dumps(qcfg, indent=2))
     if meta:
         (dst / "meta.json").write_text(json.dumps(meta, indent=2))
@@ -100,6 +110,7 @@ def main():
     ap.add_argument("--group-size", type=int, default=64, choices=[32, 64, 128])
     ap.add_argument("--no-quant-embed", action="store_true")
     ap.add_argument("--drop-mtp", action="store_true")
+    ap.add_argument("--moe-bits", type=int, default=None, choices=[2, 3, 4, 6, 8])
     args = ap.parse_args()
 
     res = quantize_checkpoint(
@@ -109,6 +120,7 @@ def main():
         group_size=args.group_size,
         quant_embed=not args.no_quant_embed,
         drop_mtp=args.drop_mtp,
+        moe_bits=args.moe_bits,
     )
     print(
         f"Quantized [{res['kind']}] {res['src']} -> {res['dst']}\n"

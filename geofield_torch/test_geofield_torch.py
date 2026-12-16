@@ -214,6 +214,40 @@ class TestGeoFieldTorch(unittest.TestCase):
         opt.zero_grad()
         self.assertTrue(torch.isfinite(loss) and torch.isfinite(ce1))
 
+    def test_8_v5_moe_engram_muon(self):
+        """Verify GeoField v5 (Looped K=3 + Sparse MoE + Engram Fact Memory + 3D Muon) parity & step."""
+        from geofield_torch.muon import MuonAdamW
+
+        torch.manual_seed(105)
+        cfg = GeoFieldConfig(
+            vocab_size=256, d_model=64, n_core=2, loop_k=3, n_heads=4, d_key=8, d_ff=128,
+            swa_every=2, swa_window=6, surprise_gate=True, mtp_k=4, use_triton=False,
+            n_experts=6, moe_top_k=2, d_shared=64, d_expert=32,
+            use_engram=True, engram_buckets=512, engram_dim=16, engram_heads=4,
+        )
+        model = GeoFieldLM(cfg).eval()
+        toks = torch.randint(0, 256, (2, 15))
+        with torch.no_grad():
+            lg_batch = model(toks)
+            cache = model.init_cache(batch_size=2, device=toks.device, dtype=torch.float32)
+            steps = []
+            for t in range(15):
+                lt, cache = model.step(toks[:, t : t + 1], cache)
+                steps.append(lt)
+            lg_stream = torch.stack(steps, dim=1)
+        max_diff = (lg_batch - lg_stream).abs().max().item()
+        self.assertLess(max_diff, 1e-4, f"v5 MoE+Engram streaming diff: {max_diff}")
+
+        model.train()
+        opt = MuonAdamW(model.named_parameters(), lr=1e-3, muon_lr_mult=3.0)
+        full_t = torch.randint(0, 256, (2, 20))
+        loss, ce1 = model(full_t[:, :16], mtp_tokens=full_t)
+        loss.backward()
+        opt.step()
+        model.update_moe_balances()
+        opt.zero_grad()
+        self.assertTrue(torch.isfinite(loss) and torch.isfinite(ce1))
+
     @unittest.skipUnless(torch.cuda.is_available() and TRITON_AVAILABLE, "Requires NVIDIA CUDA + Triton")
     def test_7_triton_cuda_forward_and_backward_parity(self):
         """Verify fused Triton CUDA kernel matches exact float32 reference on fwd & all 6 grads (std + surprise)."""

@@ -17,26 +17,38 @@ import torch
 
 @torch.no_grad()
 def newton_schulz_5(G: torch.Tensor, eps: float = 1e-7) -> torch.Tensor:
-    """5-step quintic Newton-Schulz orthogonalization of a 2D gradient matrix."""
-    assert G.ndim == 2
+    """5-step quintic Newton-Schulz orthogonalization of 2D (out, in) or 3D batched (E, out, in) matrices."""
+    assert G.ndim in (2, 3)
     a, b, c = 3.4445, -4.7750, 2.0315
     work_dtype = torch.bfloat16 if (G.is_cuda and torch.cuda.is_bf16_supported()) else torch.float32
     X = G.to(work_dtype)
-    transposed = X.shape[0] > X.shape[1]
-    if transposed:
-        X = X.T
-    X = X / (X.norm() + eps)
-    for _ in range(5):
-        A = X @ X.T
-        B = b * A + c * (A @ A)
-        X = a * X + B @ X
-    if transposed:
-        X = X.T
+    if X.ndim == 2:
+        transposed = X.shape[0] > X.shape[1]
+        if transposed:
+            X = X.T
+        X = X / (X.norm() + eps)
+        for _ in range(5):
+            A = X @ X.T
+            B = b * A + c * (A @ A)
+            X = a * X + B @ X
+        if transposed:
+            X = X.T
+    else:
+        transposed = X.shape[1] > X.shape[2]
+        if transposed:
+            X = X.transpose(-1, -2)
+        X = X / (X.flatten(1).norm(dim=1).view(-1, 1, 1) + eps)
+        for _ in range(5):
+            A = X @ X.transpose(-1, -2)
+            B = b * A + c * (A @ A)
+            X = a * X + B @ X
+        if transposed:
+            X = X.transpose(-1, -2)
     return X.to(G.dtype)
 
 
 class MuonAdamW(torch.optim.Optimizer):
-    """Hybrid Muon (2D hidden matrices) + AdamW (embeddings, 1D params, s0) optimizer."""
+    """Hybrid Muon (2D hidden & 3D stacked MoE experts) + AdamW (embeddings, engram, 1D, s0) optimizer."""
 
     def __init__(
         self,
@@ -53,13 +65,10 @@ class MuonAdamW(torch.optim.Optimizer):
             if not p.requires_grad:
                 continue
             low = name.lower()
-            is_muon = (
-                p.ndim == 2
-                and min(p.shape) >= 16
-                and ("embed" not in low)
-                and ("lm_head" not in low)
-                and ("wte" not in low)
-                and ("conv_w" not in low)
+            excluded = any(k in low for k in ("embed", "lm_head", "wte", "conv_w", "engram", "router", "s0"))
+            is_muon = (not excluded) and (
+                (p.ndim == 2 and min(p.shape) >= 16)
+                or (p.ndim == 3 and "expert" in low and min(p.shape[1], p.shape[2]) >= 16)
             )
             if is_muon:
                 muon_p.append(p)
@@ -102,7 +111,8 @@ class MuonAdamW(torch.optim.Optimizer):
                     buf.mul_(mom).add_(g.float())
                     nesterov = g.float().add(buf, alpha=mom)
                     orth = newton_schulz_5(nesterov).float()
-                    scale = 0.2 * math.sqrt(max(p.shape[0], p.shape[1]))
+                    rows, cols = (p.shape[0], p.shape[1]) if p.ndim == 2 else (p.shape[1], p.shape[2])
+                    scale = 0.2 * math.sqrt(max(rows, cols))
                     if wd > 0.0:
                         p.mul_(1.0 - mlr * wd)
                     p.add_(orth.to(p.dtype), alpha=-mlr * scale)

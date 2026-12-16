@@ -53,6 +53,15 @@ class GeoFieldConfig:
     n_core: int = 4                  # v4: number of shared core blocks when loop_k > 1
     mtp_k: int = 1                   # v4: >1 enables Multi-Token Prediction (t+1..t+mtp_k, dropped at inference)
     mtp_weight: float = 0.35
+    # v5: Fine-Grained Sparse GeoField-MoE + Context-Gated Engram Static Fact Memory
+    n_experts: int = 0               # >0 enables Sparse MoE FFNs (1 shared + n_experts routed)
+    moe_top_k: int = 2
+    d_shared: int = 512
+    d_expert: int = 512
+    use_engram: bool = False         # O(1)-compute prime-hashed n-gram fact table
+    engram_buckets: int = 65536
+    engram_dim: int = 64
+    engram_heads: int = 4
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -87,11 +96,37 @@ def geofield_1b5(**kw) -> GeoFieldConfig:
     return GeoFieldConfig(**base)
 
 
+def geofield_v5_moe_2b(**kw) -> GeoFieldConfig:
+    """~400M active / ~1.8B total MoE + Engram (~650 MB in Q2.5-QAD, ~8 MB O(1) state!)."""
+    base = dict(
+        d_model=1536, n_heads=24, d_key=16, d_ff=2048, n_core=4, loop_k=3,
+        swa_every=4, swa_window=512, surprise_gate=True, mtp_k=4,
+        n_experts=16, moe_top_k=2, d_shared=1024, d_expert=1024,
+        use_engram=True, engram_buckets=131072, engram_dim=64, engram_heads=4,
+    )
+    base.update(kw)
+    return GeoFieldConfig(**base)
+
+
+def geofield_v5_moe_10b(**kw) -> GeoFieldConfig:
+    """~1.5B active / ~9.5B total MoE + Engram (~3.2 GB in Q2.5-QAD for ANY home PC!)."""
+    base = dict(
+        d_model=2560, n_heads=32, d_key=16, d_ff=4096, n_core=6, loop_k=3,
+        swa_every=4, swa_window=512, surprise_gate=True, mtp_k=4,
+        n_experts=32, moe_top_k=2, d_shared=1536, d_expert=1536,
+        use_engram=True, engram_buckets=262144, engram_dim=64, engram_heads=4,
+    )
+    base.update(kw)
+    return GeoFieldConfig(**base)
+
+
 PRESETS = {
     "125m": geofield_125m,
     "350m": geofield_350m,
     "760m": geofield_760m,
     "1.5b": geofield_1b5,
+    "v5_moe_2b": geofield_v5_moe_2b,
+    "v5_moe_10b": geofield_v5_moe_10b,
 }
 
 
@@ -377,6 +412,121 @@ class SlidingWindowAttention(nn.Module):
         return self.out_proj(out.transpose(1, 2).reshape(B, T, D)), nst
 
 
+class GeoFieldMoEFFN(nn.Module):
+    """Fine-Grained Sparse SwiGLU MoE (1 Shared + E Routed, DeepSeek-V3 aux-loss-free balancing)."""
+
+    def __init__(self, d_model: int, d_shared: int, d_expert: int, n_experts: int, top_k: int):
+        super().__init__()
+        self.d_model = d_model
+        self.d_shared = d_shared
+        self.d_expert = d_expert
+        self.n_experts = n_experts
+        self.top_k = top_k
+        self.shared = SwiGLU(d_model, d_shared) if d_shared > 0 else None
+        self.router = nn.Linear(d_model, n_experts, bias=False)
+        self.register_buffer("router_bias", torch.zeros(n_experts, dtype=torch.float32))
+        self.experts_gate_up = nn.Parameter(torch.randn(n_experts, d_model, 2 * d_expert) * (1.0 / math.sqrt(d_model)))
+        self.experts_down = nn.Parameter(torch.randn(n_experts, d_expert, d_model) * (1.0 / math.sqrt(d_expert)))
+        self._last_indices = None
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, D = x.shape
+        N = B * T
+        xf = x.reshape(N, D)
+        scores = torch.sigmoid(self.router(xf).float())
+        sel = scores + self.router_bias.unsqueeze(0)
+        top_idx = torch.topk(sel, self.top_k, dim=-1).indices  # (N, K)
+        top_w = scores.gather(-1, top_idx)
+        top_w = (top_w / (top_w.sum(dim=-1, keepdim=True) + 1e-6)).to(x.dtype)
+        if self.training:
+            self._last_indices = top_idx.detach()
+
+        routed = torch.zeros_like(xf)
+        for e in range(self.n_experts):
+            mask = (top_idx == e)
+            if not mask.any():
+                continue
+            tok_i, slot_i = mask.nonzero(as_tuple=True)
+            xe = xf[tok_i]
+            gu = xe @ self.experts_gate_up[e].to(x.dtype)
+            g, u = gu.chunk(2, dim=-1)
+            ye = (F.silu(g) * u) @ self.experts_down[e].to(x.dtype)
+            routed.index_add_(0, tok_i, ye * top_w[tok_i, slot_i].unsqueeze(-1))
+
+        out = routed.reshape(B, T, D)
+        return (self.shared(x) + out) if self.shared is not None else out
+
+    @torch.no_grad()
+    def update_balance_bias(self, gamma: float = 1e-3):
+        if self._last_indices is None:
+            return
+        counts = torch.bincount(self._last_indices.reshape(-1), minlength=self.n_experts).float()
+        err = torch.sign(counts.mean() - counts)
+        self.router_bias.add_(gamma * err).clamp_(-2.0, 2.0)
+        self._last_indices = None
+
+
+class EngramFactMemory(nn.Module):
+    """O(1)-Compute Context-Gated Multi-Head N-Gram Hash Static Fact Memory (8-byte O(1) cache)."""
+
+    _P2 = (2654435761, 2246822519)
+    _P3 = (3266489917, 668265263, 374761393)
+
+    def __init__(self, d_model: int, n_buckets: int = 65536, d_table: int = 64, n_heads: int = 4, eps: float = 1e-6):
+        super().__init__()
+        self.d_model = d_model
+        self.n_buckets = n_buckets
+        self.d_table = d_table
+        self.n_heads = n_heads
+        self.tables = nn.ModuleList([nn.Embedding(n_buckets, d_table) for _ in range(n_heads)])
+        for t in self.tables:
+            nn.init.normal_(t.weight, mean=0.0, std=0.02)
+        raw_d = n_heads * d_table
+        self.norm_f = RMSNorm(raw_d, eps=eps)
+        self.proj_v = nn.Linear(raw_d, d_model, bias=False)
+        self.proj_k = nn.Linear(raw_d, d_model, bias=False)
+        self.norm_x = RMSNorm(d_model, eps=eps)
+        self.gate_scale = nn.Parameter(torch.full((d_model,), 0.10))
+
+    def _hashes(self, t0: torch.Tensor, t1: torch.Tensor, t2: torch.Tensor) -> list[torch.Tensor]:
+        a0, a1, a2 = t0.long(), t1.long(), t2.long()
+        M = self.n_buckets
+        out = []
+        for h in range(self.n_heads):
+            if h % 2 == 0:
+                hv = ((a0 * (self._P2[0] + h * 1000003)) ^ (a1 * (self._P2[1] + h * 1000033))) & 0x7FFFFFFF
+            else:
+                hv = ((a0 * (self._P3[0] + h * 1000037)) ^ (a1 * (self._P3[1] + h * 1000039)) ^ (a2 * (self._P3[2] + h * 1000081))) & 0x7FFFFFFF
+            out.append(hv % M)
+        return out
+
+    def _inject(self, x: torch.Tensor, hashes: list[torch.Tensor]) -> torch.Tensor:
+        feats = torch.cat([tbl(h) for tbl, h in zip(self.tables, hashes)], dim=-1)
+        fn = self.norm_f(feats)
+        fv, fk = self.proj_v(fn), self.proj_k(fn)
+        xn = self.norm_x(x)
+        dot = (xn.float() * fk.float()).sum(dim=-1, keepdim=True) / math.sqrt(self.d_model)
+        g = torch.sigmoid(dot).to(x.dtype)
+        return x + self.gate_scale.to(x.dtype) * g * fv
+
+    def forward(self, x: torch.Tensor, tokens: torch.Tensor) -> torch.Tensor:
+        B, T = tokens.shape
+        z1 = torch.zeros((B, 1), dtype=tokens.dtype, device=tokens.device)
+        z2 = torch.zeros((B, 2), dtype=tokens.dtype, device=tokens.device)
+        p1 = torch.cat([z1, tokens[:, :-1]], dim=1) if T > 1 else z1
+        p2 = torch.cat([z2, tokens[:, :-2]], dim=1) if T > 2 else torch.zeros_like(tokens)
+        return self._inject(x, self._hashes(tokens, p1, p2))
+
+    def init_cache(self, batch_size: int = 1, device=None) -> dict:
+        return {"prev2": torch.zeros((batch_size, 2), dtype=torch.long, device=device)}
+
+    def step(self, x: torch.Tensor, tokens: torch.Tensor, cache: dict) -> tuple[torch.Tensor, dict]:
+        B, T = tokens.shape
+        win = torch.cat([cache["prev2"], tokens.long()], dim=1)
+        out = self._inject(x, self._hashes(tokens, win[:, 1 : 1 + T], win[:, 0:T]))
+        return out, {"prev2": win[:, -2:]}
+
+
 class GeoFieldBlock(nn.Module):
     def __init__(self, cfg: GeoFieldConfig, is_attn: bool, swa_window: int):
         super().__init__()
@@ -384,7 +534,10 @@ class GeoFieldBlock(nn.Module):
         self.norm1 = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         self.mixer = SlidingWindowAttention(cfg, swa_window=swa_window) if is_attn else GeoFieldMixer(cfg)
         self.norm2 = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
-        self.ffn = SwiGLU(cfg.d_model, cfg.d_ff)
+        if cfg.n_experts > 0:
+            self.ffn = GeoFieldMoEFFN(cfg.d_model, cfg.d_shared, cfg.d_expert, cfg.n_experts, cfg.moe_top_k)
+        else:
+            self.ffn = SwiGLU(cfg.d_model, cfg.d_ff)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = x + self.mixer(self.norm1(x))
@@ -410,6 +563,11 @@ class GeoFieldLM(nn.Module):
         super().__init__()
         self.cfg = cfg
         self.embed = nn.Embedding(cfg.vocab_size, cfg.d_model)
+        self.engram = (
+            EngramFactMemory(cfg.d_model, cfg.engram_buckets, cfg.engram_dim, cfg.engram_heads, eps=cfg.rms_norm_eps)
+            if cfg.use_engram
+            else None
+        )
         if cfg.arch == "geofield" and cfg.loop_k > 1:
             self.prelude = GeoFieldBlock(cfg, is_attn=False, swa_window=0)
             core = []
@@ -452,7 +610,18 @@ class GeoFieldLM(nn.Module):
                 nn.init.normal_(m.weight, mean=0.0, std=std)
         for blk in self._all_blocks():
             nn.init.normal_(blk.mixer.out_proj.weight, mean=0.0, std=resid_std)
-            nn.init.normal_(blk.ffn.down_proj.weight, mean=0.0, std=resid_std)
+            if isinstance(blk.ffn, GeoFieldMoEFFN):
+                if blk.ffn.shared is not None:
+                    nn.init.normal_(blk.ffn.shared.down_proj.weight, mean=0.0, std=resid_std)
+                nn.init.normal_(blk.ffn.experts_down, mean=0.0, std=resid_std)
+            else:
+                nn.init.normal_(blk.ffn.down_proj.weight, mean=0.0, std=resid_std)
+
+    @torch.no_grad()
+    def update_moe_balances(self, gamma: float = 1e-3):
+        for m in self.modules():
+            if isinstance(m, GeoFieldMoEFFN):
+                m.update_balance_bias(gamma=gamma)
 
     def num_parameters(self, exclude_mtp: bool = False) -> int:
         return sum(p.numel() for n, p in self.named_parameters() if not (exclude_mtp and n.startswith("mtp_heads")))
@@ -478,6 +647,8 @@ class GeoFieldLM(nn.Module):
         x = self.embed(tokens)
         if self.cfg.arch == "geofield" and self.cfg.loop_k > 1:
             x_in = checkpoint(self.prelude, x, use_reentrant=False) if (self.cfg.grad_checkpoint and self.training) else self.prelude(x)
+            if self.engram is not None:
+                x_in = self.engram(x_in, tokens)
             x = x_in
             for k in range(self.cfg.loop_k):
                 if k > 0:
@@ -487,6 +658,8 @@ class GeoFieldLM(nn.Module):
                     x = checkpoint(blk, x, use_reentrant=False) if (self.cfg.grad_checkpoint and self.training) else blk(x)
             x = checkpoint(self.coda, x, use_reentrant=False) if (self.cfg.grad_checkpoint and self.training) else self.coda(x)
         else:
+            if self.engram is not None:
+                x = self.engram(x, tokens)
             for blk in self.layers:
                 if self.cfg.grad_checkpoint and self.training:
                     x = checkpoint(blk, x, use_reentrant=False)
@@ -527,12 +700,18 @@ class GeoFieldLM(nn.Module):
     def init_cache(self, batch_size: int = 1, device=None, dtype=torch.bfloat16):
         device = device or next(self.parameters()).device
         if self.cfg.arch == "geofield" and self.cfg.loop_k > 1:
-            return {
+            c = {
                 "prelude": self.prelude.mixer.init_cache(batch_size=batch_size, device=device, dtype=dtype),
                 "core": [[b.mixer.init_cache(batch_size=batch_size, device=device, dtype=dtype) for b in self.core] for _ in range(self.cfg.loop_k)],
                 "coda": self.coda.mixer.init_cache(batch_size=batch_size, device=device, dtype=dtype),
             }
-        return [blk.mixer.init_cache(batch_size=batch_size, device=device, dtype=dtype) for blk in self.layers]
+            if self.engram is not None:
+                c["engram"] = self.engram.init_cache(batch_size=batch_size, device=device)
+            return c
+        layers_c = [blk.mixer.init_cache(batch_size=batch_size, device=device, dtype=dtype) for blk in self.layers]
+        if self.engram is not None:
+            return {"layers": layers_c, "engram": self.engram.init_cache(batch_size=batch_size, device=device)}
+        return layers_c
 
     @torch.no_grad()
     def step(self, token_ids: torch.Tensor, cache):
@@ -542,6 +721,9 @@ class GeoFieldLM(nn.Module):
             a_p, st_p = self.prelude.mixer.step(self.prelude.norm1(x), cache["prelude"])
             x_in = x + a_p
             x_in = x_in + self.prelude.ffn(self.prelude.norm2(x_in))
+            engram_st = None
+            if self.engram is not None:
+                x_in, engram_st = self.engram.step(x_in, token_ids, cache["engram"])
             x = x_in
             new_core = []
             for k in range(self.cfg.loop_k):
@@ -559,13 +741,20 @@ class GeoFieldLM(nn.Module):
             x = x + a_c
             x = x + self.coda.ffn(self.coda.norm2(x))
             new_cache = {"prelude": st_p, "core": new_core, "coda": st_c}
+            if engram_st is not None:
+                new_cache["engram"] = engram_st
         else:
-            new_cache = []
-            for blk, st in zip(self.layers, cache):
+            engram_st = None
+            layer_list = cache["layers"] if isinstance(cache, dict) else cache
+            if self.engram is not None:
+                x, engram_st = self.engram.step(x, token_ids, cache["engram"])
+            new_layers = []
+            for blk, st in zip(self.layers, layer_list):
                 a_out, nst = blk.mixer.step(blk.norm1(x), st)
                 x = x + a_out
                 x = x + blk.ffn(blk.norm2(x))
-                new_cache.append(nst)
+                new_layers.append(nst)
+            new_cache = {"layers": new_layers, "engram": engram_st} if engram_st is not None else new_layers
         logits = self.logits_from_hidden(self.norm_f(x))
         return logits[:, 0, :], new_cache
 

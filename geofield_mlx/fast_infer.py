@@ -143,6 +143,7 @@ class GeoFieldTurboEngine:
 
     def __init__(self, model: nn.Module, dtype=mx.bfloat16, fuse: bool = True):
         self.model = fuse_model_for_inference(model) if fuse else model
+        self.model.eval()
         self.dtype = dtype
         self.has_mtp = hasattr(model, "mtp_heads") and getattr(getattr(model, "cfg", None), "mtp_k", 1) > 1
         self.mtp_k = int(getattr(getattr(model, "cfg", None), "mtp_k", 1)) if self.has_mtp else 1
@@ -445,7 +446,12 @@ def load_geofield_any(model_dir: str | Path):
         extra = gcfg
     else:
         cfg_raw = json.loads((model_dir / "config.json").read_text())
-        if "loop_k" in cfg_raw or "surprise_gate" in cfg_raw:
+        if "n_experts" in cfg_raw or "use_engram" in cfg_raw:
+            from geofield_mlx.v5 import GeoFieldV5Config, GeoFieldV5MLX
+
+            model = GeoFieldV5MLX(GeoFieldV5Config(**cfg_raw))
+            kind = "v5"
+        elif "loop_k" in cfg_raw or "surprise_gate" in cfg_raw:
             from geofield_mlx.v4 import GeoFieldV4Config, GeoFieldV4MLX
 
             model = GeoFieldV4MLX(GeoFieldV4Config(**cfg_raw))
@@ -460,6 +466,12 @@ def load_geofield_any(model_dir: str | Path):
     model.set_dtype(mx.bfloat16)
     if qcfg is not None:
         nn.quantize(model, class_predicate=make_quant_predicate(qcfg))
+        if "moe_bits" in qcfg:
+            mb = int(qcfg["moe_bits"])
+            mgs = int(qcfg.get("moe_group_size", qcfg.get("group_size", 64)))
+            for _, mod in model.named_modules():
+                if hasattr(mod, "quantize_experts"):
+                    mod.quantize_experts(bits=mb, group_size=mgs)
 
     weights = mx.load(str(model_dir / "model.safetensors"))
     model.load_weights(list(weights.items()))
