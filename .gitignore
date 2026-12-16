@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.so
+*.dylib
+*.o
+.DS_Store
+.pytest_cache/
+.ruff_cache/
+*.safetensors
+*.pt
+*.gfbin
+*.bin
+*.tar.gz
+data/
+results/
+.env

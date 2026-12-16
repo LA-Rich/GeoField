@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geofield"
+version = "0.4.0"
+description = "Exact-O(d) Householder-Delta Geometric Sequence & Reasoning Architecture (O(1) memory, Apple Silicon Metal & PyTorch Triton)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = [
+    "numpy>=2.0",
+    "sentencepiece==0.2.1",
+]
+
+[project.optional-dependencies]
+mlx = [
+    "mlx>=0.22.0",
+    "safetensors>=0.4.0",
+    "huggingface_hub>=0.25.0",
+    "tokenizers<1.0",
+]
+torch = [
+    "torch>=2.4.0",
+    "tiktoken>=0.7.0",
+]
+eval = [
+    "datasets>=3.0.0",
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["geofield*", "geofield_mlx*", "geofield_distill*", "geofield_torch*"]

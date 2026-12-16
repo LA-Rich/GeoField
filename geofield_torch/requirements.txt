@@ -1,0 +1,6 @@
+torch>=2.4.0
+triton>=3.0.0; sys_platform == "linux"
+datasets>=2.20.0
+tiktoken>=0.7.0
+numpy>=1.26.0
+wandb>=0.17.0
