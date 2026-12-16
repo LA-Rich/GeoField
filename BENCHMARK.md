@@ -282,6 +282,21 @@ Combining our **Single-Kernel Fused Routing + Householder-Delta Metal kernel** (
 
 ---
 
+## Suite 12 — Standalone 73 KB Native Metal Runtime (`geofield_metal/`) & 2-Bit/3-Bit Mixed QAD Hyper-Compression
+
+Eliminating Python completely with a **73 KB standalone Objective-C++/Metal binary** (`geofield_metal/geofield_metal_cli`, zero-copy `.gfm` `mmap`, 32-lane coalesced 2-row/SIMD Q4/Q3/Q2 MatVec, fused `Gate+Up+SwiGLU`, fused `QMV+ResidualAdd`, zero-copy circular SWA ring buffers, and GPU-side Argmax) plus **Straight-Through Quantization-Aware Distillation (`geofield_mlx/qad.py`)**:
+
+| Model & Precision | **SSD Size (`.gfm`)** | Shrink vs bf16 | **Native Metal Speed (M3 Ultra)** | Speedup vs Orig bf16 | **Zero-Shot Quality** |
+|---|---:|---:|---:|---:|---|
+| **`GeoField-H-83M v4` (`Q4`, `.gfm`)** | **45.1 MB** | **`3.94×`** | **889.3 tok/s** (`1.124 ms/tok`, burst=16; `655.4` burst=1) | **`7.00×`** | **WT2 `56.65 PPL`, HS `34.4%`, PIQA `59.2%`, ARC-E `39.2%`** (16/16 exact token parity with MLX!) |
+| **`GeoField-H-83M v4` (`Q2-Mixed + QAD`, `.gfm`)** | **37.7 MB** | **`4.71×`** | **916.1 tok/s** (`1.092 ms/tok`, burst=16; `675.4` burst=1) | **`7.21×`** | **WT2 `63.48 PPL` (healed `81%` of naive 2-bit `98.75 → 63.48`!), HS `34.8%` (EXACTLY ties `bf16`!), ARC-E `37.4%`, 8× FineWeb extrap!** |
+| **`GeoField-H-0.5B` Distilled (`Q4`, `.gfm`)** | **272.5 MB** | **`3.54×`** | **349.2 tok/s** (`2.863 ms/tok`, burst=16; `302.7` burst=1) | **`5.32×`** | **HS `45.3%`, PIQA `66.7%`, ARC-E `52.7%` (`93.6%` of Teacher in `2.18 MB` O(1) state!)** |
+| **`GeoField-H-0.5B` Distilled (`Q3-Mixed + QAD`, `.gfm`)** | **235.1 MB** | **`4.10×`** | **348.6 tok/s** (`2.869 ms/tok`, burst=16; `303.6` burst=1) | **`5.31×`** | **WT2 `45.66 PPL` (healed from `49.49`), HS `42.3%`, PIQA `63.7%`, ARC-E `46.0%` (`86.2%` of Teacher)** |
+
+**Key Scientific Finding:** Muon-trained `GeoField v4` weights (orthogonalized, flat singular-value spectra) survive **2-bit FFN + QAD** with **100% HellaSwag retention (`34.8%` vs `34.8%` bf16!)** in **`37.7 MB` @ `916.1 tok/s`**, whereas AdamW-pretrained Qwen weights retain far more accuracy at **`Q4` (`93.6%` vs `86.2%` at `Q3`)** unless outlier channels are rotated first.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh

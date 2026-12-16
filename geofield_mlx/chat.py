@@ -114,7 +114,7 @@ def main():
     model, kind, _, meta, qcfg = load_geofield_any(args.model)
     engine = GeoFieldTurboEngine(model, fuse=True)
     st_kb = (model.state_bytes_bf16() if hasattr(model, "state_bytes_bf16") else model.cfg.state_bytes_bf16()) / 1024.0
-    q_tag = f"q{qcfg['bits']}-g{qcfg['group_size']}" if qcfg else "bf16"
+    q_tag = qcfg["recipe"] if (qcfg and "recipe" in qcfg) else (f"q{qcfg['bits']}-g{qcfg['group_size']}" if qcfg else "bf16")
     disk_mb = (Path(args.model) / "model.safetensors").stat().st_size / (1024 * 1024)
     tok = load_tokenizer()
 

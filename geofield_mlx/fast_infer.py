@@ -376,8 +376,56 @@ class GeoFieldTurboEngine:
         }
 
 
+def make_quant_predicate(qcfg: dict):
+    """Build an MLX nn.quantize class_predicate supporting both uniform and mixed-precision recipes."""
+    recipe = qcfg.get("recipe")
+    if recipe == "q3_mixed":
+        def _pred(path: str, module: nn.Module):
+            if isinstance(module, nn.Embedding):
+                return {"bits": 4, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+            if isinstance(module, nn.Linear):
+                if any(k in path for k in ("w_gate", "w_up", "w_down", "gate_proj", "up_proj", "down_proj")):
+                    return {"bits": 3, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+                return {"bits": 4, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+            return False
+        return _pred
+    if recipe == "q2_mixed":
+        def _pred(path: str, module: nn.Module):
+            if isinstance(module, nn.Embedding):
+                return {"bits": 4, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+            if isinstance(module, nn.Linear):
+                if any(k in path for k in ("w_gate", "w_up", "w_down", "gate_proj", "up_proj", "down_proj")):
+                    return {"bits": 2, "group_size": 32} if module.weight.shape[-1] % 32 == 0 else False
+                return {"bits": 4, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+            return False
+        return _pred
+    if recipe == "q2_ultra":
+        def _pred(path: str, module: nn.Module):
+            if isinstance(module, nn.Embedding):
+                return {"bits": 4, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+            if isinstance(module, nn.Linear):
+                if any(k in path for k in ("w_gate", "w_up", "w_down", "gate_proj", "up_proj", "down_proj")):
+                    return {"bits": 2, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+                return {"bits": 3, "group_size": 64} if module.weight.shape[-1] % 64 == 0 else False
+            return False
+        return _pred
+
+    bits = int(qcfg["bits"])
+    gs = int(qcfg["group_size"])
+    quant_embed = bool(qcfg.get("quant_embed", True))
+
+    def _pred_uniform(path: str, module: nn.Module):
+        if isinstance(module, nn.Linear):
+            return {"bits": bits, "group_size": gs} if module.weight.shape[-1] % gs == 0 else False
+        if quant_embed and isinstance(module, nn.Embedding):
+            return {"bits": bits, "group_size": gs} if module.weight.shape[-1] % gs == 0 else False
+        return False
+
+    return _pred_uniform
+
+
 def load_geofield_any(model_dir: str | Path):
-    """Universal loader for bf16, q8, or q4 GeoField checkpoints (V4, V3, or Distilled Qwen)."""
+    """Universal loader for bf16, q8, q4, or mixed 2/3-bit GeoField checkpoints (V4, V3, Distilled)."""
     model_dir = Path(model_dir)
     qcfg_path = model_dir / "quant_config.json"
     qcfg = json.loads(qcfg_path.read_text()) if qcfg_path.exists() else None
@@ -411,18 +459,7 @@ def load_geofield_any(model_dir: str | Path):
 
     model.set_dtype(mx.bfloat16)
     if qcfg is not None:
-        bits = int(qcfg["bits"])
-        gs = int(qcfg["group_size"])
-        quant_embed = bool(qcfg.get("quant_embed", True))
-
-        def _pred(path: str, module: nn.Module) -> bool:
-            if isinstance(module, nn.Linear):
-                return module.weight.shape[-1] % gs == 0
-            if quant_embed and isinstance(module, nn.Embedding):
-                return module.weight.shape[-1] % gs == 0
-            return False
-
-        nn.quantize(model, group_size=gs, bits=bits, class_predicate=_pred)
+        nn.quantize(model, class_predicate=make_quant_predicate(qcfg))
 
     weights = mx.load(str(model_dir / "model.safetensors"))
     model.load_weights(list(weights.items()))

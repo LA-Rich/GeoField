@@ -112,7 +112,7 @@ def main():
     from geofield_mlx.fast_infer import GeoFieldTurboEngine, load_geofield_any
     student, _, gcfg, meta, qcfg = load_geofield_any(args.model)
     engine = GeoFieldTurboEngine(student, fuse=True)
-    q_tag = f"q{qcfg['bits']}-g{qcfg['group_size']}" if qcfg else "bf16"
+    q_tag = qcfg["recipe"] if (qcfg and "recipe" in qcfg) else (f"q{qcfg['bits']}-g{qcfg['group_size']}" if qcfg else "bf16")
     disk_mb = (Path(args.model) / "model.safetensors").stat().st_size / (1024 * 1024)
 
     if args.bench > 0:

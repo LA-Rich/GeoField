@@ -122,7 +122,7 @@ def run_eval_harness(model_dir: Path, max_items: int = 400, save_json: Path | No
     model, _, _, meta, qcfg = load_geofield_any(model_dir)
     tok = sp.SentencePieceProcessor(model_file=str(TOK_PATH))
     n_params = count_mlx_params(model)
-    q_tag = f" | q{qcfg['bits']}_g{qcfg['group_size']}" if qcfg else " | bf16"
+    q_tag = f" | {qcfg['recipe']}" if (qcfg and "recipe" in qcfg) else (f" | q{qcfg['bits']}_g{qcfg['group_size']}" if qcfg else " | bf16")
     print(f"=== OFFICIAL LLM EVAL HARNESS: {model_dir.name} ({n_params:,} raw tensors{q_tag}) ===", flush=True)
 
     results = {"model": str(model_dir), "params": n_params}

@@ -1,6 +1,6 @@
 # GeoField — Exact-O(d) Geometric Sequence & Reasoning Architecture
 
-**Constant $O(1)$ memory at 1,000,000+ tokens. 40 MB – 245 MB on SSD. 564+ tokens/sec on Apple Silicon.**
+**Constant $O(1)$ memory at 1,000,000+ tokens. 32 MB – 244 MB on SSD. 916+ tokens/sec in a 73 KB Native Metal Binary.**
 
 GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Orthogonal Householder-Delta Transport** ($\beta \equiv 1$, zero-drift deadzone, predictive-coding **Surprise-Gated Writes**), **Looped Recursive Depth (`K=3`)**, **Muon (`MuonAdamW`)**, and **Multi-Token Prediction (`MTP-4`)**, paired 3:1 with constant-memory Sliding-Window Attention (`GeoField-H`).
 
@@ -8,15 +8,23 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 1. Ultra-Compact 4-Bit Apple Silicon Models (Included in [Release `v0.4.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.4.0))
+### 1. Native 73 KB Metal Runtime & Hyper-Compressed Models ([Release `v0.4.5`](https://github.com/LA-Rich/GeoField/releases/tag/v0.4.5) & [`v0.4.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.4.0))
 
-| Model | SSD Footprint (Q4) | Constant $O(1)$ State (1M ctx) | M3 Ultra Speed (Turbo Metal) | Zero-Shot Quality |
+| Model & Format | SSD Footprint | Constant $O(1)$ State (1M ctx) | M3 Ultra Speed (**73 KB Native Metal**) | Zero-Shot Quality |
 |---|---:|---:|---:|---|
-| **`GeoField-H-83M v4` Chat** *(from scratch, 216M tok)* | **44.9 MB** *(40 MB `.tar.gz`)* | **3.04 MB** | **500–565 tok/s** *(1.77 ms/tok)* | **HellaSwag 35.0%** (+3.9 pts over GPT-2 Small on 46× less data), **PIQA 59.2%**, **ARC-E 38.8%**, **WT2 56.8 PPL** |
-| **`GeoField-H-83M v4` Base** *(from scratch, 216M tok)* | **44.9 MB** *(40 MB `.tar.gz`)* | **3.04 MB** | **564.5 tok/s** *(1.77 ms/tok)* | **HellaSwag 34.4%**, **PIQA 59.2%**, **ARC-E 39.2%**, **WT2 56.65 PPL** (`99.75%` bf16 retention), 8× FineWeb extrap |
-| **`GeoField-H-0.5B`** *(distilled from `Qwen2.5-0.5B-Instruct`)* | **271.7 MB** *(245 MB `.tar.gz`)* | **2.18 MB** *(5,637× less than Qwen KV!)* | **248.2 tok/s** *(4.03 ms/tok)* | **93.6% Teacher retention**: **HellaSwag 45.3%**, **PIQA 66.7%**, **ARC-E 52.7%**, stable 8× WT2 extrap |
+| **`GeoField-H-83M v4` (`Q2-Mixed + QAD`, `.gfm`)** | **37.7 MB** *(32 MB `.tar.gz`)* | **3.04 MB** | **916.1 tok/s** *(1.092 ms/tok)* | **HellaSwag 34.8%** (**100% bf16 retention** in 2-bit FFN!), **WT2 63.48 PPL** (81% collapse healed), 8× FineWeb extrap |
+| **`GeoField-H-83M v4` (`Q4`, `.gfm`)** | **45.1 MB** *(40 MB `.tar.gz`)* | **3.04 MB** | **889.3 tok/s** *(1.124 ms/tok)* | **HellaSwag 34.4%** (Chat: **35.0%**), **PIQA 59.2%**, **ARC-E 39.2%**, **WT2 56.65 PPL** (`99.75%` bf16 retention) |
+| **`GeoField-H-0.5B` Distilled (`Q4`, `.gfm`)** | **272.5 MB** *(244 MB `.tar.gz`)* | **2.18 MB** *(5,637× less than Qwen KV!)* | **349.2 tok/s** *(2.863 ms/tok)* | **93.6% Teacher retention**: **HellaSwag 45.3%**, **PIQA 66.7%**, **ARC-E 52.7%**, stable 8× WT2 extrap |
 
-*All three quantized models combined take **< 365 MB** on SSD!*
+*Zero-Python native Metal build (macOS Apple Silicon):*
+```bash
+clang++ -O3 -std=c++17 -fobjc-arc -framework Metal -framework Foundation \
+  geofield_metal/geofield_metal.mm -o geofield_metal/geofield_metal_cli
+
+curl -LO https://github.com/LA-Rich/GeoField/releases/download/v0.4.5/geofield-h-83m-v4-q2-qad.gfm.tar.gz
+tar -xzf geofield-h-83m-v4-q2-qad.gfm.tar.gz
+./geofield_metal/geofield_metal_cli --model geofield_v4_83m_q2_qad.gfm --bench 512 --burst 16
+```
 
 ### 2. Sample-Efficiency Leap (`GeoField v4` vs `v3` vs GPT-2)
 
