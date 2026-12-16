@@ -111,14 +111,15 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--preset", default="350m", choices=list(PRESETS.keys()))
     p.add_argument("--arch", default="geofield", choices=["geofield", "transformer"])
-    p.add_argument("--swa-every", type=int, default=4)
-    p.add_argument("--swa-window", type=int, default=512)
-    p.add_argument("--d-key", type=int, default=16)
-    p.add_argument("--rot-deadzone", type=float, default=0.05)
-    p.add_argument("--surprise-gate", action="store_true", help="Enable GeoField v4 surprise-gated writes")
-    p.add_argument("--loop-k", type=int, default=1, help="v4 looped recursive core depth (1=flat, 3=looped)")
-    p.add_argument("--n-core", type=int, default=4, help="Shared core blocks when --loop-k > 1")
-    p.add_argument("--mtp-k", type=int, default=1, help="v4 Multi-Token Prediction heads (1=off, 4=predict t+1..t+4)")
+    p.add_argument("--swa-every", type=int, default=None)
+    p.add_argument("--swa-window", type=int, default=None)
+    p.add_argument("--d-key", type=int, default=None)
+    p.add_argument("--rot-deadzone", type=float, default=None)
+    p.add_argument("--surprise-gate", action="store_true", default=None, help="Enable GeoField v4/v5 surprise-gated writes")
+    p.add_argument("--loop-k", type=int, default=None, help="v4/v5 looped recursive core depth (1=flat, 3=looped)")
+    p.add_argument("--n-core", type=int, default=None, help="Shared core blocks when --loop-k > 1")
+    p.add_argument("--mtp-k", type=int, default=None, help="v4/v5 Multi-Token Prediction heads (1=off, 4=predict t+1..t+4)")
+    p.add_argument("--save-bf16", action="store_true", help="Save compact bf16 model.pt (keeps FP32 in trainer_state.pt)")
     p.add_argument("--opt", default="muon", choices=["muon", "adamw"], help="Optimizer (v4 default: muon)")
     p.add_argument("--muon-lr-mult", type=float, default=4.0)
     p.add_argument("--grad-checkpoint", action="store_true")
@@ -186,18 +187,20 @@ def main():
         if is_master:
             print(f"Initialized weights from {args.init_from} (grad_checkpoint={args.grad_checkpoint})", flush=True)
     else:
-        cfg = PRESETS[args.preset](
-            arch=args.arch,
-            swa_every=args.swa_every,
-            swa_window=args.swa_window,
-            d_key=args.d_key,
-            rot_deadzone=args.rot_deadzone,
-            surprise_gate=args.surprise_gate,
-            loop_k=args.loop_k,
-            n_core=args.n_core,
-            mtp_k=args.mtp_k,
-            grad_checkpoint=args.grad_checkpoint,
-        )
+        overrides = {"arch": args.arch, "grad_checkpoint": args.grad_checkpoint}
+        for k, v in [
+            ("swa_every", args.swa_every),
+            ("swa_window", args.swa_window),
+            ("d_key", args.d_key),
+            ("rot_deadzone", args.rot_deadzone),
+            ("surprise_gate", args.surprise_gate),
+            ("loop_k", args.loop_k),
+            ("n_core", args.n_core),
+            ("mtp_k", args.mtp_k),
+        ]:
+            if v is not None:
+                overrides[k] = v
+        cfg = PRESETS[args.preset](**overrides)
         raw_model = GeoFieldLM(cfg).to(device)
 
     if args.opt == "muon":
@@ -232,10 +235,12 @@ def main():
     if is_master:
         st_bytes = raw_model.state_bytes_bf16()
         st_str = f"{st_bytes / 1e6:.2f} MB O(1)" if st_bytes > 0 else "O(T) quadratic KV"
+        act_p, tot_p = raw_model.active_param_count()
         print(
             f"GeoField-Torch Pretraining | preset={args.preset} arch={args.arch} "
-            f"params={raw_model.num_parameters() / 1e6:.2f}M | state={st_str} | "
-            f"device={device} world={world_size} triton={TRITON_AVAILABLE} amp={amp_dtype}",
+            f"active={act_p / 1e6:.2f}M total={tot_p / 1e6:.2f}M (all={raw_model.num_parameters() / 1e6:.2f}M) | "
+            f"loop_k={cfg.loop_k} experts={cfg.n_experts} engram={cfg.use_engram} mtp_k={cfg.mtp_k} | "
+            f"state={st_str} | device={device} world={world_size} triton={TRITON_AVAILABLE} amp={amp_dtype}",
             flush=True,
         )
 
@@ -280,6 +285,8 @@ def main():
 
         gnorm = float(torch.nn.utils.clip_grad_norm_(raw_model.parameters(), args.grad_clip).item())
         optimizer.step()
+        if getattr(cfg, "n_experts", 0) > 0:
+            raw_model.update_moe_balances(gamma=1e-3)
         tokens_seen += toks_per_step
 
         if is_master and ((step + 1) % args.log_every == 0 or step == start_step or (step + 1) == args.steps):
@@ -304,12 +311,22 @@ def main():
                     wandb_run.log({"val/wikitext2_ppl": ppl, "val/wikitext2_bpb": bpb}, step=step + 1)
 
         if is_master and ((step + 1) % args.save_every == 0 or (step + 1) == args.steps):
-            meta = {"step": step + 1, "tokens_seen": tokens_seen, "loss": loss_accum}
-            raw_model.save_checkpoint(out_dir, extra=meta)
+            act_p, tot_p = raw_model.active_param_count()
+            meta = {
+                "step": step + 1,
+                "tokens_seen": tokens_seen,
+                "loss": loss_accum,
+                "active_params": act_p,
+                "total_params": tot_p,
+            }
+            raw_model.save_checkpoint(out_dir, extra=meta, save_bf16=args.save_bf16)
+            tmp_st = out_dir / "trainer_state.pt.tmp"
             torch.save(
                 {"model": raw_model.state_dict(), "optimizer": optimizer.state_dict(), "step": step + 1, "tokens_seen": tokens_seen},
-                resume_file,
+                tmp_st,
             )
+            os.replace(tmp_st, resume_file)
+            print(f"    [ckpt saved atomically @ step {step + 1} -> {out_dir}]", flush=True)
 
     if ddp:
         dist.destroy_process_group()

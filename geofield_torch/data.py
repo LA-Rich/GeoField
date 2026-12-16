@@ -44,12 +44,13 @@ def _encode_batch(texts: list[str]) -> np.ndarray:
     return np.array(out, dtype=np.uint16)
 
 
-def _iter_source_batches(dataset: str, subset: str, batch_docs: int = 256):
+def _iter_source_batches(dataset: str, subset: str | None, batch_docs: int = 256, field: str = "text"):
     from datasets import load_dataset
-    ds = load_dataset(dataset, subset, split="train", streaming=True)
+    kw = {"name": subset} if subset else {}
+    ds = load_dataset(dataset, split="train", streaming=True, **kw)
     batch: list[str] = []
     for row in ds:
-        txt = row.get("text") or ""
+        txt = row.get(field) or row.get("text") or row.get("content") or ""
         if len(txt) >= 100:
             batch.append(txt)
             if len(batch) >= batch_docs:
@@ -88,13 +89,19 @@ def build_shards(
         print(f"  WikiText-2: {len(wt_ids):,} tokens ({wt_bytes:,} bytes)", flush=True)
 
     # 2. Define domain mix
-    if mix == "smollm":
+    if mix == "v5_frontier":
         sources = [
-            ("HuggingFaceFW/fineweb-edu", "sample-100BT", int(total_tokens * 0.75)),
-            ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", int(total_tokens * 0.25)),
+            ("HuggingFaceFW/fineweb-edu", "sample-100BT", "text", int(total_tokens * 0.45)),
+            ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text", int(total_tokens * 0.30)),
+            ("codeparrot/codeparrot-clean", None, "content", int(total_tokens * 0.25)),
+        ]
+    elif mix == "smollm":
+        sources = [
+            ("HuggingFaceFW/fineweb-edu", "sample-100BT", "text", int(total_tokens * 0.75)),
+            ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text", int(total_tokens * 0.25)),
         ]
     else:
-        sources = [(dataset, subset, total_tokens)]
+        sources = [(dataset, subset, "text", total_tokens)]
 
     buf = np.empty(shard_tokens, dtype=np.uint16)
     pos = 0
@@ -106,11 +113,11 @@ def build_shards(
     print(f"Building {total_tokens / 1e9:.2f}B tokens (mix={mix}, workers={n_workers}, shard={shard_tokens / 1e6:.0f}M)...", flush=True)
 
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
-        for ds_name, sub_name, src_budget in sources:
-            print(f"  Streaming {ds_name}/{sub_name} -> {src_budget / 1e9:.2f}B tokens...", flush=True)
+        for ds_name, sub_name, field, src_budget in sources:
+            print(f"  Streaming {ds_name}/{sub_name} ({field}) -> {src_budget / 1e9:.2f}B tokens...", flush=True)
             src_written = 0
             pending = []
-            for doc_batch in _iter_source_batches(ds_name, sub_name, batch_docs=256):
+            for doc_batch in _iter_source_batches(ds_name, sub_name, batch_docs=256, field=field):
                 pending.append(pool.submit(_encode_batch, doc_batch))
                 if len(pending) < n_workers * 2:
                     continue
@@ -138,7 +145,7 @@ def build_shards(
         "tokenizer": "tiktoken:gpt2+geofield_specials",
         "vocab_size": 50304,
         "mix": mix,
-        "sources": [{"dataset": d, "subset": s, "budget": b} for d, s, b in sources],
+        "sources": [{"dataset": d, "subset": s, "field": f, "budget": b} for d, s, f, b in sources],
         "num_shards": shard_idx,
         "total_tokens": int(written_total),
     }
@@ -204,7 +211,7 @@ class ShardedMemmapLoader:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out-dir", default="data/geofield_torch/corpus")
-    p.add_argument("--mix", default="smollm", choices=["smollm", "fineweb"])
+    p.add_argument("--mix", default="smollm", choices=["smollm", "fineweb", "v5_frontier"])
     p.add_argument("--dataset", default="HuggingFaceFW/fineweb-edu")
     p.add_argument("--subset", default="sample-100BT")
     p.add_argument("--total-tokens", type=int, default=15_000_000_000)

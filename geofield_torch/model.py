@@ -97,12 +97,12 @@ def geofield_1b5(**kw) -> GeoFieldConfig:
 
 
 def geofield_v5_moe_2b(**kw) -> GeoFieldConfig:
-    """~400M active / ~1.8B total MoE + Engram (~650 MB in Q2.5-QAD, ~8 MB O(1) state!)."""
+    """~315M active / ~1.52B total Looped K=3 32-Expert MoE + 262k Engram (~490 MB in Q2-MoE, ~14.8 MB O(1) state!)."""
     base = dict(
-        d_model=1536, n_heads=24, d_key=16, d_ff=2048, n_core=4, loop_k=3,
-        swa_every=4, swa_window=512, surprise_gate=True, mtp_k=4,
-        n_experts=16, moe_top_k=2, d_shared=1024, d_expert=1024,
-        use_engram=True, engram_buckets=131072, engram_dim=64, engram_heads=4,
+        d_model=1536, n_heads=24, d_key=16, d_ff=2048, n_core=6, loop_k=3,
+        swa_every=3, swa_window=512, surprise_gate=True, mtp_k=4,
+        n_experts=32, moe_top_k=2, d_shared=1024, d_expert=1024,
+        use_engram=True, engram_buckets=262144, engram_dim=64, engram_heads=4,
     )
     base.update(kw)
     return GeoFieldConfig(**base)
@@ -137,6 +137,8 @@ class RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.ones(dim))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if hasattr(F, "rms_norm"):
+            return F.rms_norm(x, (self.weight.shape[0],), self.weight.to(x.dtype), self.eps)
         x32 = x.float()
         normed = x32 * torch.rsqrt(x32.pow(2).mean(dim=-1, keepdim=True) + self.eps)
         return normed.to(x.dtype) * self.weight
@@ -441,17 +443,40 @@ class GeoFieldMoEFFN(nn.Module):
         if self.training:
             self._last_indices = top_idx.detach()
 
-        routed = torch.zeros_like(xf)
-        for e in range(self.n_experts):
-            mask = (top_idx == e)
-            if not mask.any():
-                continue
-            tok_i, slot_i = mask.nonzero(as_tuple=True)
-            xe = xf[tok_i]
-            gu = xe @ self.experts_gate_up[e].to(x.dtype)
+        # Fast sorted token-group dispatch: zero-sync Hopper torch._grouped_mm on CUDA bf16!
+        flat_e = top_idx.reshape(-1)                        # (N*K,)
+        order = torch.argsort(flat_e, stable=False)         # (N*K,)
+        tok_idx = order // self.top_k                       # (N*K,)
+        w_sorted = top_w.reshape(-1)[order].unsqueeze(-1)   # (N*K, 1)
+        x_sorted = xf.index_select(0, tok_idx)              # (N*K, D)
+        counts = torch.bincount(flat_e, minlength=self.n_experts)
+
+        if x_sorted.is_cuda and (x_sorted.dtype == torch.bfloat16 or torch.is_autocast_enabled()) and hasattr(torch, "_grouped_mm"):
+            x_bf = x_sorted.to(torch.bfloat16)
+            w_bf = w_sorted.to(torch.bfloat16)
+            # Filter out empty experts (PyTorch 2.8 CUTLASS _grouped_mm can hang on 0-row groups!)
+            active_e = (counts > 0).nonzero(as_tuple=True)[0]
+            offs = torch.cumsum(counts.index_select(0, active_e), dim=0, dtype=torch.int32)
+            w1_use = self.experts_gate_up.index_select(0, active_e).to(torch.bfloat16)
+            w2_use = self.experts_down.index_select(0, active_e).to(torch.bfloat16)
+            gu = torch._grouped_mm(x_bf, w1_use, offs=offs)
             g, u = gu.chunk(2, dim=-1)
-            ye = (F.silu(g) * u) @ self.experts_down[e].to(x.dtype)
-            routed.index_add_(0, tok_i, ye * top_w[tok_i, slot_i].unsqueeze(-1))
+            y_sorted = (torch._grouped_mm(F.silu(g) * u, w2_use, offs=offs) * w_bf).to(x_sorted.dtype)
+        else:
+            y_sorted = torch.empty_like(x_sorted)
+            offset = 0
+            for e, c in enumerate(counts.tolist()):
+                if c == 0:
+                    continue
+                xe = x_sorted[offset : offset + c]
+                gu = xe @ self.experts_gate_up[e].to(x.dtype)
+                g, u = gu.chunk(2, dim=-1)
+                ye = (F.silu(g) * u) @ self.experts_down[e].to(x.dtype)
+                y_sorted[offset : offset + c] = ye * w_sorted[offset : offset + c]
+                offset += c
+
+        routed = torch.zeros_like(xf)
+        routed.index_add_(0, tok_idx, y_sorted)
 
         out = routed.reshape(B, T, D)
         return (self.shared(x) + out) if self.shared is not None else out
@@ -758,11 +783,33 @@ class GeoFieldLM(nn.Module):
         logits = self.logits_from_hidden(self.norm_f(x))
         return logits[:, 0, :], new_cache
 
-    def save_checkpoint(self, out_dir: str | Path, extra: dict | None = None):
+    def active_param_count(self) -> tuple[int, int]:
+        """Return (active_infer_params, total_infer_params) excluding MTP training heads."""
+        tot, act = 0, 0
+        for n, p in self.named_parameters():
+            if n.startswith("mtp_heads"):
+                continue
+            sz = p.numel()
+            tot += sz
+            if "experts_" in n and self.cfg.n_experts > 0:
+                act += int(sz * self.cfg.moe_top_k / self.cfg.n_experts)
+            elif n.startswith("engram.tables"):
+                act += self.cfg.engram_dim
+            else:
+                act += sz
+        return int(act), int(tot)
+
+    def save_checkpoint(self, out_dir: str | Path, extra: dict | None = None, save_bf16: bool = False):
+        import os
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "config.json").write_text(json.dumps(self.cfg.to_dict(), indent=2))
-        torch.save(self.state_dict(), out_dir / "model.pt")
+        sd = self.state_dict()
+        if save_bf16:
+            sd = {k: (v.to(torch.bfloat16) if v.is_floating_point() else v) for k, v in sd.items()}
+        tmp = out_dir / "model.pt.tmp"
+        torch.save(sd, tmp)
+        os.replace(tmp, out_dir / "model.pt")
         if extra is not None:
             (out_dir / "meta.json").write_text(json.dumps(extra, indent=2))
 
