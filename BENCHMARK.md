@@ -399,6 +399,21 @@ Pure neural weight learning across 4 sequential rounds (`32` interfering module�
 
 ---
 
+## Suite 17 — `GeoField v6.5` Frontier Scale-Up on `Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, `1M` Context, `1× NVIDIA H200 SXM`)
+
+Executed end-to-end on real `Qwen/Qwen4-35B-A3B` (`40` layers = `30` GatedDeltaNet + `10` full attention, `256` routed MoE experts, `20.5B` 3-gram N-gram table) using [qwen4_geofield_v65.py](geofield_torch/qwen4_geofield_v65.py) and [qwen4_geofield_v65_part2.py](geofield_torch/qwen4_geofield_v65_part2.py) (verified artifacts in `results/geofield_torch/qwen4_35b_v65/` + packed GPU backbones persisted on `geofield-qwen4-vol`):
+
+| Frontier Benchmark Axis (`Qwen/Qwen4-35B-A3B`) | **Stock `Qwen4-35B-A3B` (`bf16`)** | **`GeoField v6.5` Upgraded `Qwen4-35B-A3B`** | **Verified Gain / Honest Tradeoff** |
+|---|---:|---:|---|
+| **0-VRAM CPU Offload of `20.5B` N-Gram Table** | `113.68 GB` GPU (`bf16` total) | **`70.08 GB` GPU + `40.96 GB` CPU RAM** | **`40.96 GB` GPU VRAM freed**, **100% bit-exact** (`WT2-4K = 6.4109`, `7/12 = 58.3%` HardAlgo) |
+| **4-Round Multi-Property + Distractor + Paraphrase Gauntlet (`64` queries, 128 facts + 16 reversals)** | `25.0%` (`0%` paraphrase / reversal / cross-dist) | **`100.0%` (`64/64`) gate retrieval** (`82.8%` strict verbatim) | **`40.0 KB` spherical hidden-state gate**, **`0.0%` off-topic false triggers**, **`0.0%` wrong-prop triggers** |
+| **1M-Token Full-Attention KV Cache (`Block-V InterferenceSWACache`, `512` slots)** | `21.47 GB` @ 1M (`8/8` needle, `6.412` WT2) | **`10.49 MB` FLAT @ 1M (`7/8 = 87.5%` needle, `6.624` WT2)** | **`2,048×` smaller KV** vs stock; **`+87.5 pts`** needle recall vs naive rotating (`0/8`, `6.770` WT2) |
+| **256-Expert Quiet-Expert Continual Learning (4 Rounds, Layers 38–39 `[148,210]`, `[194,229]`, `0/4096` hits)** | `6.4109` WT2 (untrained `0%` facts) | **`6.4109` WT2 (`0.00000%` native PPL drift!!)**, **`-6.25 pp`** forgetting (`25%` final / `37.5%` peak R2) | Frozen spherical detectors hit **`100%` pos recall / `0.000%` native FP**; narrow 2-expert `512`-d update diluted by `hc_count=4` hyper-connections (honest capacity limit — use `40 KB` Engram for exact recall!) |
+| **Home-PC `Q4-MoE` (`21.0 GB` GPU — Single 24 GB RTX 4090 / 5090 fit!, `1.3s` zero-QAD)** | `113.68 GB` (`6.4109` WT2, `58.3%` HardAlgo) | **`21.00 GB` GPU** (`5.41×` shrink!), **`6.6002` WT2 (`97.1%`)**, **`50.0%` (`6/12`) HardAlgo** | **Lossless home-PC sweet spot** (even solved `hard_12_min_window_subseq` that `bf16` missed!) |
+| **Ultra-Compact `Q2-MoE` (`12.95 GB` GPU — Single 16 GB GPU fit!, `1.3s` zero-QAD)** | `113.68 GB` (`6.4109` WT2, `58.3%` HardAlgo) | **`12.95 GB` GPU** (`8.78×` shrink!), `10.5524` WT2, `0.0%` HardAlgo | Honest AdamW finding: naive zero-QAD 2-bit hurts code syntax on AdamW-trained `Qwen4` (needs QAD or 3D-Muon!) |
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh

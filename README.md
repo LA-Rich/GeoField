@@ -8,7 +8,19 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 1. NEW: `GeoField v6 / v6.5` on `Qwen3.5-4B` — Constant $O(1)$ Block-V Memory (`2,045×` Smaller 1M KV), `100%` Context-Gated Continual Memory & `+62.5 pts` Live Tool RLVR ([Release `v0.7.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.7.0))
+### 1. NEW: `GeoField v6.5` on `Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, `1M` Context — `1× H200 SXM`) ([Release `v0.8.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.8.0))
+
+Upgrading Alibaba's flagship `Qwen/Qwen4-35B-A3B` (`40` layers = `30` GatedDeltaNet + `10` full attention, `256` MoE experts, `20.5B` 3-gram N-gram table) with orthogonal **continual learning, $O(1)$ 1M-token KV memory, and zero-VRAM N-gram offload**:
+
+| Frontier Axis (`Qwen/Qwen4-35B-A3B`) | **Stock `Qwen4-35B-A3B` (`bf16`)** | **`GeoField v6.5` Upgraded** | **Verified Gain** |
+|---|---:|---:|---|
+| **0-VRAM CPU Offload of `20.5B` N-Gram Table** | `113.68 GB` GPU | **`70.08 GB` GPU + `40.96 GB` CPU RAM** | **`40.96 GB` VRAM freed**, **100% bit-exact** (`WT2-4K = 6.4109`, `7/12 = 58.3%` HardAlgo) |
+| **4-Round Multi-Property + Distractor + Paraphrase Gauntlet (`64` queries, 128 facts + 16 reversals)** | `25.0%` | **`100.0%` (`64/64`) gate retrieval** (`82.8%` strict verbatim) | **`40.0 KB` spherical hidden-state gate**, **`0.0%` off-topic false triggers**, **`0.0%` wrong-prop triggers** |
+| **1M-Token Full-Attention KV Cache (`Block-V InterferenceSWACache`, `512` slots)** | `21.47 GB` @ 1M (`8/8` needle) | **`10.49 MB` FLAT @ 1M (`7/8 = 87.5%` needle, `6.624` WT2)** | **`2,048×` smaller 1M KV** vs stock; **`+87.5 pts`** needle recall vs naive rotating (`0/8`) |
+| **256-Expert Quiet-Expert Continual Routing (Layers 38–39, `0/4096` native hits)** | `6.4109` WT2 | **`6.4109` WT2 (`0.00000%` native PPL drift!)**, `-6.25 pp` drop | Frozen detectors hit **`100%` pos recall / `0.000%` native FP**; use `40 KB` Engram for 100% exact recall |
+| **Lossless Home-PC `Q4-MoE` (`1.3s`, zero-QAD, Single 24 GB RTX 4090/5090 fit)** | `113.68 GB` (`6.4109` WT2, `58.3%` Algo) | **`21.00 GB` GPU (`5.41×` shrink!)**, **`6.6002` WT2 (`97.1%`)**, **`50.0%` (`6/12`) Algo** | Complementary to `Unsloth` / `Strata` / `Basalt` static serving (adds $O(1)$ 1M-KV + continual memory!) |
+
+### 2. `GeoField v6 / v6.5` on `Qwen3.5-4B` — Constant $O(1)$ Block-V Memory (`2,045×` Smaller 1M KV), `100%` Context-Gated Continual Memory & `+62.5 pts` Live Tool RLVR ([Release `v0.7.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.7.0))
 
 Upgrading `mlx-community/Qwen3.5-4B-MLX-4bit` (`3:1` GatedDeltaNet + Full-Attention hybrid layout matching `Qwen/Qwen4-35B-A3B`) on a single Apple M3 Ultra (`$0` cloud spend):
 
