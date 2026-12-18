@@ -349,6 +349,56 @@ Scaling **`GeoField v5`** up `12×` to **`1,446.15M` (`1.45B`) total inference p
 
 ---
 
+## Suite 15 — `GeoField v6` Upgrades on 2026 Frontier Hybrid `Qwen3.5-4B` (Head-to-Head vs Stock `Qwen3.5-4B`, `\$0` Apple M3 Ultra)
+
+Prototyped directly on `mlx-community/Qwen3.5-4B-MLX-4bit` (`32` layers = `24` GatedDeltaNet + `8` full-attention `3:1` hybrid layout — the exact same hybrid topology as `Qwen/Qwen4-35B-A3B`) using [v6_upgrades.py](geofield_distill/v6_upgrades.py), [v6_benchmarks.py](geofield_distill/v6_benchmarks.py), [train_qwen35_qad.py](geofield_distill/train_qwen35_qad.py), and [train_qwen35_rlvr.py](geofield_distill/train_qwen35_rlvr.py):
+
+| Unseen Held-Out Benchmark Axis | **Stock `Qwen3.5-4B` (4-bit)** | **`GeoField-Qwen3.5-4B` (`v6`)** | **Verified Gain** |
+|---|---:|---:|---|
+| **1-Shot Cross-Session Repo Rules / Reversals / Sleeping Rules (`30` tasks)** | `3.3%` (`10%` / `0%` / `0%`) | **`100.0%`** (`100%` / `100%` / `100%`) | **`+96.7 pts`** (0 grad steps, `84.8` vs `~2,400` stuffed tok) |
+| **Unseen Live Multi-Step Agentic Tool-Use (`seed=999`, `24` tasks, 2–5 turns)** | `25.0%` (`6/24`) | **`87.5%` (`21/24`)** *(+`100%` on `seed=101`)* | **`+62.5 pts` (`3.5×`!)** via Binary-GRPO + Sleep Replay |
+| **Unseen Procedural Hard Python (`seed=999`, `16` tasks, strict unit tests)** | `31.2%` (`5/16`, `431` tok) | **`37.5%` (`6/16`, `424` tok)** | **`+6.3 pts`** (concise + zero eval leakage) |
+| **Held-Out 24 Hard Algo Python (`hard_01..24`, `max_tokens=640`, non-thinking)** | `20.8%` (`5/24`) | `16.7%` (`4/24`) *(solved 3 new hard tasks)* | Honest flat diagnostic — needs larger coding GRPO budget |
+| **Long-Context $O(1)$ Memory: 3K Multi-Needle (`16.8 MB` KV cap)** | `0.0%` (`0/8` naive rotating) | **`87.5%` (`7/8`)** *(Block-V Interference SWA)* | **`+87.5 pts`** over naive rotating at identical `16.8 MB`! |
+| **Long-Context $O(1)$ Memory: `WT2-4K` Streaming PPL (`16.8 MB` KV cap)** | `19.07` (rotating) / `9.18` (stock `O(N)`) | **`9.71–9.85`** (capped) / **`9.21`** (full) | **94.6% of full-KV PPL gap eliminated** + **`99.65%`** base retention |
+| **1M-Token Full-Attention KV Cache Footprint** | `34,360 MB` (`34.4 GB`!) | **`16.8 MB` FLAT FOREVER** | **`2,045×` smaller KV** + `+10.9%` faster decode (`107.6` vs `97.0` tok/s) |
+| **Hyper-Compression + Top-32 Teacher-Logit QAD (`Q2-MLP / Q3-Attn`)** | `2,367 MB` (4-bit) / `~8.4 GB` bf16 | **`1,660 MB`** (`5.06×` vs bf16, `114.7 tok/s`) | **55.7%** of 2-bit PPL loss recovered (`30.83 → 18.76` in 196s); `Q3`=`12.17` PPL in `1,943 MB` |
+
+### `Qwen/Qwen4-35B-A3B` Scale-Up Bridge ([qwen4_scale_bridge.py](geofield_distill/qwen4_scale_bridge.py))
+- Exact verified `Qwen/Qwen4-35B-A3B` layout (`40` layers = `30` GatedDeltaNet + `10` full attention with `2` KV heads, `256` routed MoE experts = `32.21B` routed params + `2.82B` core + `20.5B` 3-gram N-gram table, `1M` context):
+  - **1M-Token KV Cache**: Stock `21.47 GB` → **`GeoField InterferenceSWACache(512)` `10.49 MB` (`2,048×` smaller!)** + `64.39 MB` GatedDeltaNet = **`74.87 MB` total state at 1M tokens**.
+  - **Home-PC Single-16 GB GPU Fit**: Offloading the `20.5B` 3-gram N-gram hash table to SSD/RAM mmap (`0 GB` VRAM) + `Q2-MoE` on the 256 sparse routed experts (`8.66 GB`) + `Q4` core/embed (`1.50 GB`) = **`10.15 GB` total GPU VRAM** (down from `113.68 GB` bf16)!
+
+---
+
+## Suite 16 — `GeoField v6.5` Geometric Continual Learning Synthesis (Integrating `GEAR_CONTINUAL.md` Breakthroughs on `Qwen3.5-4B`, `\$0` M3 Ultra)
+
+Directly combines [GEAR_CONTINUAL.md](GEAR_CONTINUAL.md)'s geometric continual-learning discoveries with **`GeoField v6`** and evaluates on the exact multi-property + adversarial-distractor + contradictory-update + unseen-paraphrase gauntlet posed in `GEAR_CONTINUAL.md`:
+
+### 16A. Upgrade A — `50 KB` Spherical Hidden-State Context-Gated `OneShotEpisodicEngram` ([v65_continual.py](geofield_distill/v65_continual.py))
+Trained in `10.8s` strictly on 16 disjoint generic entities (`Alpha..Saturn`), evaluated across **32 completely unseen entities introduced over 4 sequential rounds** (`128` structured `(entity, property)` facts + `16` unannounced contradictory updates, `64` queries, 100% 4-bit/2-bit quantization-safe):
+
+| System (`Qwen3.5-4B` 4-bit) | **Gate Exact Retrieval** | **Unseen Paraphrase** | **Contradictory Reversal** | **Cross-Prop Distractor** | **Off-Topic Distractor** | **Off-Topic False Triggers** | **Wrong-Prop Triggers** |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Stock `Qwen3.5-4B` (no memory) | — | `0.0%` | `0.0%` | `0.0%` | `100.0%` | `0.0%` | `0.0%` |
+| Naive Lexical Guard (`GEAR` lexical control) | `0.0%` | `0.0%` | `0.0%` | `0.0%` | `100.0%` | **`100.0%`** | **`100.0%`** |
+| **`GeoField v6.5` Spherical Context-Gated Engram (`50 KB`)** | **`100.0%` (`64/64`)** | **`100.0%` gate (`87.5%` verbatim / `100%` semantic)** | **`100.0%` (`16/16`)** | **`100.0%` (`16/16`)** | **`100.0%` (`16/16`)** | **`0.0%` (`0/16`)** *(vs `25.68%` in `GEAR_CONTINUAL`)* | **`0.0%` (`0/16`)** |
+
+### 16B. Upgrade B — 4-Round Sequential Neural Continual Learning Ablation ([train_v65_continual_neural.py](geofield_distill/train_v65_continual_neural.py))
+Pure neural weight learning across 4 sequential rounds (`32` interfering module→code bindings, `8`/round, evaluated on **held-out unseen phrasings**, ZERO external lookup):
+
+| Neural Continual Arm (`Qwen3.5-4B` 4-bit base) | Trainable Params | **Immediate Acq** | **Final Acc (All 4 Rounds)** | **Earlier Drop (R1–R3)** | **Prev Correct Lost** | **Native `WT2-4K` PPL** (`9.175` base) |
+|---|---:|---:|---:|---:|---:|---:|
+| Untouched Stock `Qwen3.5-4B` | `0` | `0.0%` | `0.0%` | — | — | `9.175` (`0.00%`) |
+| `no_replay_naive` (top 8L, `kl=0`) | `2.69M` (`0.067%`) | `48.4%` | `15.6%` | `43.75 pp` | `24 / 28` | `91,192,316` *(collapsed)* |
+| `narrow_top25_replay` (top 8L, `kl=0.15`) | `2.69M` (`0.067%`) | `79.7%` | `65.6%` | `18.75 pp` | `14 / 40` | `37.594` (`+309.7%`) |
+| `v6.5_full_hard_3xKL` (top 8L, 48 anchors) | `2.69M` (`0.067%`) | **`100.0%`** | `93.8%` | `8.33 pp` | `4 / 48` | `12.088` (`+31.7%`) |
+| **`v6.5_surgical_final2_3xKL`** (**top 2L**, 160 anchors!) | **`0.672M` (`0.017%`)** | **`100.0%`** | **`96.9%`** | **`4.17 pp`** | **`2 / 48`** | **`10.290` (`+12.1%`)** |
+
+*(Dense `Qwen3.5-4B` shares a single MLP across all tokens in layers 30–31, explaining the residual `+12.1%` WT2 drift; scaling this exact surgical arm onto sparse 256-expert `Qwen4-35B-A3B` isolates updates to 1–2 quiet experts so `>99%` of native tokens never touch the updated weights.)*
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh

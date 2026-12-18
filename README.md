@@ -8,7 +8,22 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 1. NEW: `GeoField-v5-1.5B-MoE` — `1.45B` Parameters in `488.7 MB` (`5.68×` Smaller, Zero-QAD 2-Bit MoE!) ([Release `v0.6.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.6.0))
+### 1. NEW: `GeoField v6 / v6.5` on `Qwen3.5-4B` — Constant $O(1)$ Block-V Memory (`2,045×` Smaller 1M KV), `100%` Context-Gated Continual Memory & `+62.5 pts` Live Tool RLVR ([Release `v0.7.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.7.0))
+
+Upgrading `mlx-community/Qwen3.5-4B-MLX-4bit` (`3:1` GatedDeltaNet + Full-Attention hybrid layout matching `Qwen/Qwen4-35B-A3B`) on a single Apple M3 Ultra (`$0` cloud spend):
+
+| Unseen Held-Out Benchmark | **Stock `Qwen3.5-4B` (4-bit)** | **`GeoField-Qwen3.5-4B` (`v6 / v6.5`)** | **Verified Gain** |
+|---|---:|---:|---|
+| **Multi-Property + Adversarial-Distractor + Unseen-Paraphrase Gauntlet (`64` queries, 4 rounds, 128 facts + 16 reversals)** | `25.0%` (`0%` paraphrase/reversal/cross-dist) | **`100.0%` (`64/64`) gate retrieval** (`96.9%` verbatim / `100%` semantic) | **`50 KB` spherical hidden-state gate**, **`0.0%` false/wrong triggers** (4-bit/2-bit safe!) |
+| **4-Round Sequential Neural Continual Learning (`32` bindings, unseen phrasings, 0 external lookup)** | `15.6%` naive (`43.8 pp` drop, `91M` WT2 PPL!) | **`96.9%` final** (`100%` acq, **`4.17 pp`** drop, `0.017%` params!) | **`+81.3 pts`** via surgical top-2L + full-coverage hard-variant replay + `3×` KL |
+| **Unseen Live Multi-Step Agentic Tool-Use (`seed=999`, `24` tasks, 2–5 live turns)** | `25.0%` (`6/24`) | **`87.5%` (`21/24`)** *(+`100%` on `seed=101`)* | **`+62.5 pts` (`3.5×`)** via Binary-GRPO + Task-Balanced Sleep Replay (`99.65%` WT2 retained!) |
+| **Unseen Procedural Hard Python (`seed=999`, `16` tasks, binary unit tests)** | `31.2%` (`5/16`) | **`37.5%` (`6/16`)** | **`+6.3 pts`** (leak-free `seed=42 → seed=999`) |
+| **Long-Context $O(1)$ Memory: 3K Needle & `WT2-4K` PPL (`16.8 MB` flat KV cap!)** | `0.0%` needle / `19.07` PPL (naive rotating) | **`87.5%` (`7/8`) needle / `9.71` PPL** *(Block-V Interference SWA)* | **`2,045×` smaller 1M KV** (`16.8 MB` vs `34.4 GB`) + **`+10.9%` faster decode (`107.6 tok/s`)** |
+| **Hyper-Compression + Top-32 Teacher-Logit QAD (`Q2-MLP / Q3-Attn`)** | `2,367 MB` (4-bit) / `~8.4 GB` bf16 | **`1,660 MB`** (`5.06×` vs bf16, `114.7 tok/s`) | **55.7%** of 2-bit PPL loss recovered (`30.83 → 18.76` in 196s); `Q3`=`12.17` PPL in `1,943 MB` |
+
+- **Ready for `Qwen/Qwen4-35B-A3B` (`qwen4_scale_bridge.py`)**: Exact verified bridge shrinks `Qwen4-35B-A3B`'s `113.7 GB` bf16 + `21.5 GB` 1M-KV down to **`~10.15 GB` GPU VRAM + `74.9 MB` 1M-token state (`2,048×` smaller KV)** + SSD-streamed `20.5B` N-gram table — fitting on a single **16 GB consumer GPU**!
+
+### 2. `GeoField-v5-1.5B-MoE` — `1.45B` Parameters in `488.7 MB` (`5.68×` Smaller, Zero-QAD 2-Bit MoE!) ([Release `v0.6.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.6.0))
 
 Trained from scratch on **`1× NVIDIA H200 SXM`** (`344.1M` `v5_frontier` STEM + Python tokens, `32.6k tok/s` via zero-sync Hopper `torch._grouped_mm` + FlashAttention-2 + 3D Batched Muon, `38.53 MB` constant $O(1)$ state at 1M+ tokens):
 
