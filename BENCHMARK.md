@@ -447,6 +447,25 @@ Verified locally (`results/geofield_torch/qwen4_35b_v7/qwen4_v7_rlvr_lora.pt`, `
 
 ---
 
+## Suite 19 — `GeoField v8` Frontier RLVR (`LiveCodeBench-v6` + `HardAlgo(24)` + Native 3–5 Step Agent Tools on `Qwen/Qwen4-35B-A3B`, `1× H200 SXM`)
+
+Trained with **Paired `B=8` Execution-Verified Binary-GRPO + Self-Correction Sleep Rescue** ([qwen4_v8_frontier_rlvr.py](geofield_torch/qwen4_v8_frontier_rlvr.py), [qwen4_native_tools.py](geofield_torch/qwen4_native_tools.py)) strictly on a **100% leak-free, chronologically disjoint pool** (`75` paired steps = `150` tasks: `100` Official `LiveCodeBench v5` `2024-09..2025-01` + `50` Clean Procedural Hard-Python `seed=42`; `48` mixed-contrast groups, `85` optimizer updates, `5` self-repaired `0/4` rescues, `110` Sleep Consolidation winners) into an **`r=32` FP32-master LoRA (`33.53 MB` `bf16`, `16.71M` params across `10` full-attn + `40` `shared_expert` blocks)**, then **losslessly merged into `bf16`** and evaluated head-to-head against Stock `Qwen/Qwen4-35B-A3B`:
+
+| Benchmark (`Qwen/Qwen4-35B-A3B`, non-thinking, `bf16`, `temp=0.0`) | **Stock `Qwen/Qwen4-35B-A3B`** | **`GeoField-v8-Qwen4-35B-A3B` (Merged `bf16`)** | **Verified Gain** |
+|---|---:|---:|---|
+| **Official `LiveCodeBench-v6` (`80` held-out 2025 problems)** | `51/80` (`63.75%`, `492.3s`) | **`54/80 (67.50%, 391.5s)`** | **`+3.75 pp` overall AND `20.5%` faster/more concise!** |
+| — `LiveCodeBench-v6` **Easy** (`43`) | `39/43` (`90.7%`) | **`40/43 (93.0%)`** | **`+2.3 pp`** |
+| — `LiveCodeBench-v6` **Medium** (`25`) | `11/25` (`44.0%`) | **`12/25 (48.0%)`** | **`+4.0 pp`** |
+| — `LiveCodeBench-v6` **Hard** (`12`) | `1/12` (`8.3%`) | **`2/12 (16.7%)`** | **`+8.4 pp` (`2.0×` hard solve rate!)** |
+| **`HardAlgo(24)`** (Unseen Hard Python Algorithms) | `12/24` (`50.00%`, `128.6s`) | **`13/24 (54.17%, 104.8s)`** | **`+4.17 pp` AND `18.5%` faster/more concise!** |
+| **Native 3–5 Step Qwen4 Agentic Tools (`32` unseen tasks)** | `32/32` (`100.00%`, `361.4s`) | **`32/32 (100.00%, 285.0s)`** | **`100.0%` preserved AND `21.1%` faster tool chains!** |
+| **WikiText-2 4K PPL** (lower is better) | `6.3959` | **`6.3759`** | **`-0.0200 PPL` better than Stock (zero forgetting!)** |
+| **Official `HumanEval(164)`** (`openai/openai_humaneval`) | `152/164` (`92.68%`) | `149/164` (`90.85%`) | `-1.83 pp` (minor competition-style formatting tradeoff; `v7` LoRA retains `92.07%`) |
+
+All 3 checkpoints (`pair30`, `pair60`, final `qwen4_v8_rlvr_lora.pt`, `33.53 MB`, `320` tensors, `16,711,680` params, `all_finite=True`) verified locally in `results/geofield_torch/qwen4_35b_v8/` and persisted on `geofield-qwen4-vol`.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh

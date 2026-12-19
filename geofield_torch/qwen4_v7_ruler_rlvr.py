@@ -649,6 +649,7 @@ def hf_generate_batched(
     batch_size: int = 8,
     max_new_tokens: int = 512,
     temperature: float = 0.0,
+    skip_special_tokens: bool = True,
 ) -> List[Tuple[str, Dict[str, Any]]]:
     """
     Left-padded batched generation using Qwen4's zero-sync `patch_fast_decode_experts` (`N <= 8` bmm!).
@@ -692,8 +693,13 @@ def hf_generate_batched(
 
                 for bi in range(len(batch_prompts)):
                     new_toks = out_ids[bi, in_len:]
-                    text = tokenizer.decode(new_toks, skip_special_tokens=True)
-                    n_gen = int((new_toks != tokenizer.pad_token_id).sum().item())
+                    # Strip trailing pad/eos tokens cleanly before decoding so skip_special_tokens=False preserves <tool_call>!
+                    if tokenizer.eos_token_id is not None:
+                        eos_pos = (new_toks == tokenizer.eos_token_id).nonzero(as_tuple=True)[0]
+                        if len(eos_pos) > 0:
+                            new_toks = new_toks[: int(eos_pos[0].item())]
+                    text = tokenizer.decode(new_toks, skip_special_tokens=skip_special_tokens)
+                    n_gen = int(new_toks.numel())
                     results.append((text, {"gen_tokens": n_gen, "batch_dt": round(dt, 2)}))
             except Exception as e:
                 print(f"  [warn] batched generate fallback to B=1 ({e})", flush=True)
