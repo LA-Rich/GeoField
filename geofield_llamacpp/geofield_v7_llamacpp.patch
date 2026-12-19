@@ -1,0 +1,559 @@
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 15c6fd6..5197194 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -1760,6 +1760,35 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             params.kv_unified = value;
+         }
+     ).set_env("LLAMA_ARG_KV_UNIFIED").set_examples({LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_PERPLEXITY, LLAMA_EXAMPLE_BATCHED, LLAMA_EXAMPLE_BENCH, LLAMA_EXAMPLE_PARALLEL, LLAMA_EXAMPLE_SPECULATIVE}));
++    add_opt(common_arg(
++        {"--geofield-v7"}, "N",
++        "enable GeoField v7 Two-Tier O(1) GPU KV cache capped at N Tier-1 GPU slots (e.g. 1536 = ~16.7 MB flat VRAM at 1M context; 0 = disabled)",
++        [](common_params & params, int value) {
++            if (value < 0) {
++                throw std::invalid_argument("geofield-v7 must be non-negative");
++            }
++            params.kv_geofield_v7 = (uint32_t) value;
++            if (params.kv_geofield_v7 > 0) {
++                params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
++                params.cache_ram_mib   = 0;
++                const int32_t tier1  = std::max<int32_t>((int32_t) params.kv_geofield_v7, 1024);
++                const int32_t max_ub = std::max<int32_t>(256, tier1 / 3);
++                if (params.n_ubatch > max_ub) {
++                    params.n_ubatch = max_ub;
++                }
++                if (params.n_batch > params.n_ubatch) {
++                    params.n_batch = params.n_ubatch;
++                }
++            }
++        }
++    ).set_env("LLAMA_ARG_GEOFIELD_V7").set_examples({LLAMA_EXAMPLE_COMMON, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI, LLAMA_EXAMPLE_PERPLEXITY}));
++    add_opt(common_arg(
++        {"--geofield-memory"}, "PATH",
++        "optional JSON file for persisting GeoField 40 KB Confidence-Gated Continual Memory in llama-server",
++        [](common_params & params, const std::string & value) {
++            params.geofield_memory_path = value;
++        }
++    ).set_env("LLAMA_ARG_GEOFIELD_MEMORY").set_examples({LLAMA_EXAMPLE_SERVER}));
+     add_opt(common_arg(
+         {"--cache-idle-slots"},
+         {"--no-cache-idle-slots"},
+diff --git a/common/common.cpp b/common/common.cpp
+index 7fd7cb1..6fc3438 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -2242,6 +2242,18 @@ struct llama_context_params common_context_params_to_llama(const common_params &
+ 
+     cparams.moe_cache_size      = params.moe_cache_size;
+     cparams.moe_cache_cpu_share = params.moe_cache_cpu_share;
++    cparams.kv_geofield_v7      = params.kv_geofield_v7;
++    if (cparams.kv_geofield_v7 > 0) {
++        cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
++        const uint32_t tier1  = std::max<uint32_t>(cparams.kv_geofield_v7, 1024);
++        const uint32_t max_ub = std::max<uint32_t>(256, tier1 / 3);
++        if (cparams.n_ubatch > max_ub) {
++            cparams.n_ubatch = max_ub;
++        }
++        if (cparams.n_batch > cparams.n_ubatch) {
++            cparams.n_batch = cparams.n_ubatch;
++        }
++    }
+ 
+     return cparams;
+ }
+diff --git a/common/common.h b/common/common.h
+index 57c1e6f..1272bee 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -609,6 +609,8 @@ struct common_params {
+     bool ctx_shift         = false; // context shift on infinite text generation
+     bool swa_full          = false; // use full-size SWA cache (https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+     bool kv_unified        = false; // enable unified KV cache
++    uint32_t kv_geofield_v7 = 0;    // GeoField v7 Two-Tier O(1) GPU KV cache physical Tier-1 slot cap (0 = disabled)
++    std::string geofield_memory_path; // optional JSON persistence path for GeoField 40 KB Continual Memory Gate
+ 
+     bool input_prefix_bos  = false; // prefix BOS to user inputs, preceding input_prefix
+     bool verbose_prompt    = false; // print prompt tokens before generation
+diff --git a/include/llama.h b/include/llama.h
+index a827f52..ea5d830 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -437,6 +437,10 @@ extern "C" {
+         // a source/target/parent context
+         // can be utilized in various ways, for example by sharing results or llama_memory between 2 contexts
+         struct llama_context * ctx_other;
++
++        // GeoField v7 Two-Tier O(1) GPU KV Cache: physical Tier-1 GPU slot cap (0 = disabled).
++        // Decouples logical n_ctx (e.g. 1M tokens) from physical GPU KV allocation (~11-17 MB flat).
++        uint32_t kv_geofield_v7;
+     };
+ 
+     struct llama_model_tensor_override {
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 1638cd8..fbf1e87 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -21,6 +21,7 @@ set(LLAMA_CORE_SOURCES
+     llama-hparams.cpp
+     llama-impl.cpp
+     llama-io.cpp
++    llama-geofield-v7.cpp
+     llama-kv-cache.cpp
+     llama-kv-cache-iswa.cpp
+     llama-kv-cache-dsa.cpp
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index fb62b98..6481416 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -402,6 +402,22 @@ llama_context::llama_context(
+ 
+     cparams.moe_cache_size      = params.moe_cache_size;
+     cparams.moe_cache_cpu_share = params.moe_cache_cpu_share;
++    cparams.kv_geofield_v7      = params.kv_geofield_v7;
++    if (cparams.kv_geofield_v7 > 0) {
++        const uint32_t tier1 = GGML_PAD(std::max<uint32_t>(cparams.kv_geofield_v7, 1024), 256);
++        cparams.kv_geofield_v7 = tier1;
++        cparams.flash_attn     = true;
++        cparams.auto_fa        = false;
++        const uint32_t max_ub  = std::max<uint32_t>(256, tier1 / 3);
++        if (cparams.n_ubatch > max_ub) {
++            cparams.n_ubatch = max_ub;
++        }
++        if (cparams.n_batch > cparams.n_ubatch) {
++            cparams.n_batch = cparams.n_ubatch;
++        }
++        LLAMA_LOG_INFO("%s: kv_geofield_v7        = %u (O(1) Tier-1 GPU KV cap, n_batch=%u, n_ubatch=%u)\n",
++                __func__, cparams.kv_geofield_v7, cparams.n_batch, cparams.n_ubatch);
++    }
+ 
+     // resolved after flash attention, see resolve_fused_ops()
+     {
+@@ -412,7 +428,7 @@ llama_context::llama_context(
+             // a unified cache attends to the cells of each sequence only
+             // the k-pool (QSA) selection attends through row lists whenever the cache has a single stream
+             cparams.auto_fkvr = (cparams.kv_unified && model.arch != LLM_ARCH_NEMOCHONK) ||
+-                                (hparams.indexer_kpool > 0 && cparams.n_seq_max == 1);
++                                (hparams.indexer_kpool > 0 && cparams.n_seq_max == 1 && cparams.kv_geofield_v7 == 0);
+         } else {
+             LLAMA_LOG_INFO("%s: LLAMA_KV_ROWS_DISABLE set, disabling kv_rows\n", __func__);
+             cparams.auto_fkvr = false;
+@@ -2593,6 +2609,11 @@ int llama_context::decode(const llama_batch_ext & batch_inp) {
+     // handle any pending shifts/copies
+     memory_update(false);
+ 
++    // GeoField v7 Two-Tier O(1) KV Cache: archive overflow blocks to Tier-2 / page relevant anchors
++    if (cparams.kv_geofield_v7 > 0) {
++        memory->geofield_v7_before_batch(this, batch_inp);
++    }
++
+     llama_memory_context_ptr mctx;
+ 
+     while (true) {
+@@ -4884,6 +4905,7 @@ llama_context_params llama_context_default_params() {
+         /*.sampler                     =*/ nullptr,
+         /*.n_sampler                   =*/ 0,
+         /*.ctx_other                   =*/ nullptr,
++        /*.kv_geofield_v7              =*/ 0,
+     };
+ 
+     return result;
+diff --git a/src/llama-cparams.h b/src/llama-cparams.h
+index c52bb44..a217e21 100644
+--- a/src/llama-cparams.h
++++ b/src/llama-cparams.h
+@@ -60,6 +60,7 @@ struct llama_cparams {
+ 
+     size_t moe_cache_size;
+     float  moe_cache_cpu_share;
++    uint32_t kv_geofield_v7;
+ 
+     std::vector<bool> embeddings_layer_inp; // [n_layer()] extract input embeddings for layer
+     bool embeddings_layer_inp_dev;  // write enabled layer inputs to a device buffer instead of host
+diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
+index 129bb6d..48cccad 100644
+--- a/src/llama-kv-cache.cpp
++++ b/src/llama-kv-cache.cpp
+@@ -421,7 +421,30 @@ void llama_kv_cache::init_rotation(const char * name_tag) {
+     }
+ }
+ 
++void llama_kv_cache::init_geofield_v7(uint32_t tier1_size, uint32_t n_ubatch) {
++    if (tier1_size == 0) {
++        geofield_v7.reset();
++        return;
++    }
++    geofield_v7 = std::make_unique<llama_geofield_v7_cache>(model, tier1_size, n_ubatch);
++}
++
++void llama_kv_cache::geofield_v7_before_batch(llama_context * lctx, const llama_batch_ext & batch) {
++    if (!geofield_v7 || other) {
++        return;
++    }
++    std::vector<llama_geofield_v7_layer_ref> lrefs;
++    lrefs.reserve(layers.size());
++    for (const auto & l : layers) {
++        lrefs.push_back({ l.il, l.k, l.v });
++    }
++    geofield_v7->before_batch(lctx, batch, lrefs, v_cells, v_heads, seq_to_stream, v_trans);
++}
++
+ void llama_kv_cache::clear(bool data) {
++    if (geofield_v7) {
++        geofield_v7->clear();
++    }
+     for (uint32_t s = 0; s < n_stream; ++s) {
+         v_cells[s].reset();
+         v_heads[s] = 0;
+@@ -488,7 +511,16 @@ bool llama_kv_cache::seq_rm(llama_seq_id seq_id, llama_pos p0, llama_pos p1) {
+         }
+     }
+ 
+-    return true;
++    bool gf_ok = true;
++    if (geofield_v7) {
++        if (seq_id >= 0) {
++            gf_ok = geofield_v7->seq_rm(seq_id, p0, p1, v_cells[seq_to_stream[seq_id]]);
++        } else {
++            gf_ok = geofield_v7->seq_rm(seq_id, p0, p1, v_cells[0]);
++        }
++    }
++
++    return gf_ok;
+ }
+ 
+ void llama_kv_cache::seq_cp(llama_seq_id seq_id_src, llama_seq_id seq_id_dst, llama_pos p0, llama_pos p1) {
+@@ -531,6 +563,10 @@ void llama_kv_cache::seq_cp(llama_seq_id seq_id_src, llama_seq_id seq_id_dst, ll
+             }
+         }
+ 
++        if (geofield_v7) {
++            geofield_v7->seq_cp(seq_id_src, seq_id_dst);
++        }
++
+         return;
+     }
+ 
+@@ -578,6 +614,10 @@ void llama_kv_cache::seq_cp(llama_seq_id seq_id_src, llama_seq_id seq_id_dst, ll
+ 
+     v_heads[s1] = v_heads[s0];
+ 
++    if (geofield_v7) {
++        geofield_v7->seq_cp(seq_id_src, seq_id_dst);
++    }
++
+     //for (uint32_t s = 0; s < n_stream; ++s) {
+     //    LLAMA_LOG_WARN("%s: seq %d: min = %d, max = %d\n", __func__, s, v_cells[s].seq_pos_min(s), v_cells[s].seq_pos_max(s));
+     //}
+@@ -608,6 +648,10 @@ void llama_kv_cache::seq_keep(llama_seq_id seq_id) {
+     if (new_head != cells.size() && new_head < head) {
+         head = new_head;
+     }
++
++    if (geofield_v7) {
++        geofield_v7->seq_keep(seq_id);
++    }
+ }
+ 
+ void llama_kv_cache::seq_add(llama_seq_id seq_id, llama_pos p0, llama_pos p1, llama_pos shift) {
+diff --git a/src/llama-kv-cache.h b/src/llama-kv-cache.h
+index bf14ad6..cd3b4fa 100644
+--- a/src/llama-kv-cache.h
++++ b/src/llama-kv-cache.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "llama-batch.h"
++#include "llama-geofield-v7.h"
+ #include "llama-graph.h"
+ #include "llama-kv-cells.h"
+ #include "llama-memory.h"
+@@ -148,6 +149,9 @@ public:
+ 
+     std::map<ggml_backend_buffer_type_t, size_t> memory_breakdown() const override;
+ 
++    void geofield_v7_before_batch(llama_context * lctx, const llama_batch_ext & batch) override;
++    void init_geofield_v7(uint32_t tier1_size, uint32_t n_ubatch);
++
+     // state write/load
+ 
+     void state_write(llama_io_write_i & io, llama_seq_id seq_id = -1, llama_state_seq_flags flags = 0) const override;
+@@ -354,6 +358,9 @@ private:
+     // model layer id -> KV cache layer id
+     std::unordered_map<int32_t, int32_t> map_layer_ids;
+ 
++    // optional GeoField v7 Two-Tier O(1) GPU KV cache controller
++    std::unique_ptr<llama_geofield_v7_cache> geofield_v7;
++
+     size_t total_size() const;
+ 
+     size_t size_k_bytes() const;
+diff --git a/src/llama-memory-hybrid.cpp b/src/llama-memory-hybrid.cpp
+index a93e256..a81b18d 100644
+--- a/src/llama-memory-hybrid.cpp
++++ b/src/llama-memory-hybrid.cpp
+@@ -182,6 +182,10 @@ llama_pos llama_memory_hybrid::seq_pos_max(llama_seq_id seq_id) const {
+     return std::min(mem_attn->seq_pos_max(seq_id), mem_recr->seq_pos_max(seq_id));
+ }
+ 
++void llama_memory_hybrid::geofield_v7_before_batch(llama_context * lctx, const llama_batch_ext & batch) {
++    mem_attn->geofield_v7_before_batch(lctx, batch);
++}
++
+ std::map<ggml_backend_buffer_type_t, size_t> llama_memory_hybrid::memory_breakdown() const {
+     std::map<ggml_backend_buffer_type_t, size_t> mb = mem_attn->memory_breakdown();
+     for (const auto & buft_size : mem_recr->memory_breakdown()) {
+diff --git a/src/llama-memory-hybrid.h b/src/llama-memory-hybrid.h
+index b4df21f..0476925 100644
+--- a/src/llama-memory-hybrid.h
++++ b/src/llama-memory-hybrid.h
+@@ -72,6 +72,8 @@ public:
+ 
+     std::map<ggml_backend_buffer_type_t, size_t> memory_breakdown() const override;
+ 
++    void geofield_v7_before_batch(llama_context * lctx, const llama_batch_ext & batch) override;
++
+     // state write/load
+ 
+     void state_write(llama_io_write_i & io, llama_seq_id seq_id = -1, llama_state_seq_flags flags = 0) const override;
+diff --git a/src/llama-memory.h b/src/llama-memory.h
+index 37d01ed..18cd2f3 100644
+--- a/src/llama-memory.h
++++ b/src/llama-memory.h
+@@ -150,6 +150,12 @@ struct llama_memory_i {
+ 
+     virtual std::map<ggml_backend_buffer_type_t, size_t> memory_breakdown() const = 0;
+ 
++    // GeoField v7 hook invoked right before init_batch() to evict/page Tier-1/Tier-2 KV blocks
++    virtual void geofield_v7_before_batch(llama_context * lctx, const struct llama_batch_ext & batch) {
++        (void) lctx;
++        (void) batch;
++    }
++
+     //
+     // state write/read
+     //
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 74a1036..81cc2a5 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3135,15 +3135,19 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params,
+             /* filter_recr       */ std::move(layers.recr));
+     }
+ 
++    const uint32_t attn_kv_size = (cparams.kv_geofield_v7 > 0)
++            ? GGML_PAD(std::max<uint32_t>(cparams.kv_geofield_v7, 1024), 256)
++            : cparams.n_ctx_seq;
++
+     if (layers.use_idx) {
+         // sparse attention over a per-token indexer cache, in its own memory type
+-        return new llama_memory_hybrid_idx(
++        auto * mem = new llama_memory_hybrid_idx(
+             /* model             */ *this,
+             /* no_alloc          */ params.no_alloc,
+             /* attn_type_k       */ params.type_k,
+             /* attn_type_v       */ params.type_v,
+             /* attn_v_trans      */ !cparams.flash_attn,
+-            /* attn_kv_size      */ cparams.n_ctx_seq,
++            /* attn_kv_size      */ attn_kv_size,
+             /* attn_n_swa        */ hparams.n_swa,
+             /* attn_swa_type     */ hparams.swa_type,
+             /* recurrent_type_k  */ GGML_TYPE_F32,
+@@ -3157,15 +3161,19 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params,
+             /* filter_attn       */ std::move(layers.attn),
+             /* filter_recr       */ std::move(layers.recr),
+             /* filter_idx        */ std::move(layers.idx));
++        if (cparams.kv_geofield_v7 > 0) {
++            mem->get_mem_attn()->init_geofield_v7(attn_kv_size, cparams.n_ubatch);
++        }
++        return mem;
+     }
+ 
+-    return new llama_memory_hybrid(
++    auto * mem = new llama_memory_hybrid(
+         /* model             */ *this,
+         /* no_alloc          */ params.no_alloc,
+         /* attn_type_k       */ params.type_k,
+         /* attn_type_v       */ params.type_v,
+         /* attn_v_trans      */ !cparams.flash_attn,
+-        /* attn_kv_size      */ cparams.n_ctx_seq,
++        /* attn_kv_size      */ attn_kv_size,
+         /* attn_n_swa        */ hparams.n_swa,
+         /* attn_swa_type     */ hparams.swa_type,
+         /* recurrent_type_k  */ GGML_TYPE_F32,
+@@ -3178,6 +3186,10 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params,
+         /* unified           */ cparams.kv_unified,
+         /* filter_attn       */ std::move(layers.attn),
+         /* filter_recr       */ std::move(layers.recr));
++    if (cparams.kv_geofield_v7 > 0) {
++        mem->get_mem_attn()->init_geofield_v7(attn_kv_size, cparams.n_ubatch);
++    }
++    return mem;
+ }
+ 
+ llama_model::memory_layers llama_model::get_memory_layers(const llama_memory_params & /*params*/, const llama_cparams & /*cparams*/) const {
+@@ -3220,7 +3232,11 @@ llama_memory_i * llama_model::create_memory_attn(const llama_memory_params & par
+ 
+     GGML_ASSERT(!hparams.is_swa_any());
+ 
+-    return new llama_kv_cache(
++    const uint32_t attn_kv_size = (cparams.kv_geofield_v7 > 0)
++            ? GGML_PAD(std::max<uint32_t>(cparams.kv_geofield_v7, 1024), 256)
++            : cparams.n_ctx_seq;
++
++    auto * kv = new llama_kv_cache(
+             *this,
+             params.no_alloc,
+             hparams,
+@@ -3229,7 +3245,7 @@ llama_memory_i * llama_model::create_memory_attn(const llama_memory_params & par
+             !cparams.flash_attn,
+             cparams.offload_kqv,
+             cparams.kv_unified,
+-            cparams.n_ctx_seq,
++            attn_kv_size,
+             cparams.n_seq_max,
+             hparams.n_swa,
+             hparams.swa_type,
+@@ -3237,6 +3253,10 @@ llama_memory_i * llama_model::create_memory_attn(const llama_memory_params & par
+             filter,
+             nullptr,
+             nullptr);
++    if (cparams.kv_geofield_v7 > 0) {
++        kv->init_geofield_v7(attn_kv_size, cparams.n_ubatch);
++    }
++    return kv;
+ }
+ 
+ llama_model::memory_layers llama_model::get_memory_layers_trunk() const {
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index f485d91..9e3595c 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -352,9 +352,21 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
+     }
+ }
+ 
+-llama_model::memory_layers llama_model_qwen4exp::get_memory_layers(const llama_memory_params & params, const llama_cparams &) const {
++llama_model::memory_layers llama_model_qwen4exp::get_memory_layers(const llama_memory_params & params, const llama_cparams & cparams) const {
+     memory_layers res = get_memory_layers_trunk();
+ 
++    if (cparams.kv_geofield_v7 > 0) {
++        // GeoField v7 Two-Tier O(1) KV Cache keeps active Tier-1 GPU KV <= 1024-1536 slots,
++        // running native dense FlashAttention directly over Tier-1 with zero QSA indexer VRAM.
++        if (params.ctx_type == LLAMA_CONTEXT_TYPE_MTP) {
++            res.attn = [this](uint32_t il) { return il >= hparams.n_layer(); };
++            res.recr = [](uint32_t)        { return false; };
++        }
++        res.idx     = nullptr;
++        res.use_idx = true;
++        return res;
++    }
++
+     if (hparams.indexer_head_size > 0) {
+         // QSA runs on the dense-attention layers only
+         res.idx = [this](uint32_t il) { return il < hparams.n_layer() && !hparams.is_recr(il); };
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 7907794..3bffe84 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -6032,7 +6032,8 @@ server_routes::server_routes(const common_params & params, server_context & ctx_
+         : params(params),
+           ctx_server(*ctx_server.impl),
+           queue_tasks(ctx_server.impl->queue_tasks),
+-          queue_results(ctx_server.impl->queue_results) {
++          queue_results(ctx_server.impl->queue_results),
++          geofield_mem(std::make_unique<server_geofield_memory>(params.geofield_memory_path)) {
+     init_routes();
+ 
+     // note: this must be registered before load_model()
+@@ -6464,6 +6465,9 @@ void server_routes::init_routes() {
+         auto res = create_response();
+         std::vector<raw_buffer> files;
+         json body = json::parse(req.body);
++        if (geofield_mem) {
++            geofield_mem->maybe_inject_chat_memory(body);
++        }
+         common_chat_session session;
+         json body_parsed = oaicompat_chat_params_parse(
+             ctx_server.vocab,
+@@ -6480,6 +6484,26 @@ void server_routes::init_routes() {
+             session);
+     };
+ 
++    this->get_geofield_memory = [this](const server_http_req &) {
++        auto res = create_response(true);
++        res->ok(geofield_mem ? geofield_mem->status() : json{ { "total", 0 } });
++        return res;
++    };
++
++    this->post_geofield_remember = [this](const server_http_req & req) {
++        auto res = create_response(true);
++        const json body = json::parse(req.body);
++        res->ok(geofield_mem ? geofield_mem->remember(body) : json{ { "ok", false } });
++        return res;
++    };
++
++    this->post_geofield_forget = [this](const server_http_req & req) {
++        auto res = create_response(true);
++        const json body = json::parse(req.body);
++        res->ok(geofield_mem ? geofield_mem->forget(body) : json{ { "ok", false } });
++        return res;
++    };
++
+     this->post_chat_completions_tok = [this](const server_http_req & req) {
+         return handle_count_tokens(req, TASK_RESPONSE_TYPE_OAI_CHAT);
+     };
+diff --git a/tools/server/server-context.h b/tools/server/server-context.h
+index 4bd8cf3..d8fdab5 100644
+--- a/tools/server/server-context.h
++++ b/tools/server/server-context.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "server-http.h"
++#include "server-geofield-memory.h"
+ #include "server-task.h"
+ #include "server-queue.h"
+ 
+@@ -144,6 +145,9 @@ struct server_routes {
+     server_http_context::handler_t post_systemone;
+     server_http_context::handler_t get_lora_adapters;
+     server_http_context::handler_t post_lora_adapters;
++    server_http_context::handler_t get_geofield_memory;
++    server_http_context::handler_t post_geofield_remember;
++    server_http_context::handler_t post_geofield_forget;
+ 
+     // to be used in router mode
+     json get_model_info() const;
+@@ -179,6 +183,7 @@ private:
+     json           cached_models  = nullptr;
+     json           cached_props   = nullptr;
+     server_metrics cached_metrics;
++    std::unique_ptr<server_geofield_memory> geofield_mem;
+     // set when a scrape during sleep already reported the throughput buckets
+     bool           should_reset_buckets = false;
+     // call right before sleep to update the cached responses
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index 2c112c2..e7ae937 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -243,6 +243,10 @@ static void server_register_routes(server_http_context & ctx_http, server_routes
+     // Save & load slots
+     ctx_http.get ("/slots",                    ex_wrapper(routes.get_slots));
+     ctx_http.post("/slots/:id_slot",           ex_wrapper(routes.post_slots));
++    // GeoField 40 KB Continual Memory Gate
++    ctx_http.get ("/geofield/memory",          ex_wrapper(routes.get_geofield_memory));
++    ctx_http.post("/geofield/remember",        ex_wrapper(routes.post_geofield_remember));
++    ctx_http.post("/geofield/forget",          ex_wrapper(routes.post_geofield_forget));
+ 
+     // Google Cloud Platform (Vertex AI) compat
+     ctx_http.register_gcp_compat();
+@@ -628,6 +632,9 @@ static int server_run_router(common_params & params, int argc, char ** argv, con
+     routes.post_lora_adapters          = models_routes->proxy_post;
+     routes.get_slots                   = models_routes->proxy_get;
+     routes.post_slots                  = models_routes->proxy_post;
++    routes.get_geofield_memory         = models_routes->proxy_get;
++    routes.post_geofield_remember      = models_routes->proxy_post;
++    routes.post_geofield_forget        = models_routes->proxy_post;
+ 
+     // custom routes for router
+     routes.get_props                   = models_routes->get_router_props;

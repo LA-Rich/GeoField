@@ -8,9 +8,9 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 0. NEW: `GeoField-Qwen4-35B-A3B-v8` Native C++/CUDA GGUF — **`234–248 tok/s`** on Consumer RTX 4090, Beats Stock `ggml-org Q4_K_M` Across Every Coding Benchmark ([Release `v1.1.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.1.0) · [Hugging Face GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF))
+### 0. NEW: `GeoField-Qwen4-35B-A3B-v8` Native C++/CUDA GGUF + `llama.cpp` 1M-Context & Continual Memory Patch — **`258 tok/s` at 128K–256K Context Inside `21.76 GB` on RTX 4090** ([Release `v1.2.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.2.0) · [Hugging Face GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF) · [`geofield_llamacpp/`](geofield_llamacpp/))
 
-**`Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, Multimodal Vision+Video)** upgraded with **`GeoField v8`** Paired `B=8` Binary-GRPO + Self-Correction Sleep Rescue RLVR, losslessly merged into `bf16` and quantized to native `llama.cpp` `qwen4exp` GGUF (`--tensor-type attn_=q8_0 --tensor-type shexp=q8_0`, lazy NVMe PLE N-gram, Vision `mmproj-Q8_0`, and `MTP-Q4_0` speculative decoding):
+**`Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, Multimodal Vision+Video)** upgraded with **`GeoField v8`** Paired `B=8` Binary-GRPO + Self-Correction Sleep Rescue RLVR, quantized to native `llama.cpp` `qwen4exp` GGUF (`--tensor-type attn_=q8_0 --tensor-type shexp=q8_0`, lazy NVMe PLE N-gram, Vision `mmproj-Q8_0`, `MTP-Q4_0`), AND paired with our upstream-ready **`geofield_llamacpp/`** C++/CUDA patch (`--geofield-v7 1536` + `--geofield-memory`):
 
 - **Pre-built Hugging Face Releases (`LuminaryAnalytics`):**
   - **Native C++/CUDA GGUF (Recommended):** [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF) (`Q4_K_M`, imatrix `Q2_K`, `mmproj-Q8_0`, `mtp-{Q4_0,Q8_0,BF16}`)
@@ -19,15 +19,14 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 | Metric (Native C++/CUDA `llama-server`, `temp=0.0`, non-thinking) | **Stock `ggml-org` `Qwen4-Q4_K_M`** | **`GeoField-v8` `Q4_K_M`** *(24 GB GPU)* | **`GeoField-v8` `Q2_K`** *(16 GB GPU!)* | **Verified Win vs Stock `Q4_K_M`** |
 |---|---:|---:|---:|---|
-| **RTX 4090 (24 GB) VRAM & Speed (Base)** | — | **`20.39 GB` · `138.1 tok/s`** | **`15.70 GB` · `141.3 tok/s`** | Fits single 24 GB (`Q4`) or 16 GB (`Q2`) home GPU |
-| **RTX 4090 (24 GB) VRAM & Speed (+ Vision + `MTP-Q4_0`)** | — | **`22.08 GB` · `234.2 tok/s`** (`237.0` peak!) | **`16.57 GB` · `247.9 tok/s`** (`248.1` peak!) | **`1.70×–1.75×` native MTP speedup + Vision `3/3` @ `230–240 tok/s`!** |
-| **H100 NVL Speed (Base → + `MTP-Q4_0`)** | `173.5 tok/s` | `174.0` → **`262.0 tok/s`** (`262.9` peak) | `175.6` → **`255.9 tok/s`** (`256.8` peak) | **`+50.6%` (`1.51×`)** native MTP speedup |
+| **RTX 4090 (24 GB) All-in-One (`Q4` + Vision + `MTP-Q4_0`) @ `1M` Context** | **OOM @ `128K / 256K / 1M`!** | **`21.69 GB` VRAM · `227.4 tok/s`** | **`15.70 GB` base · `247.9 tok/s`** | **Runs 1M Context + Vision + MTP on 1× 24 GB RTX 4090!** |
+| **RTX 4090 RULER-MK16 `16K / 32K / 64K / 128K / 256K` (WikiText-2)** | **OOM >= 128K** | **`74/80 (92.5%)`** (`16/16` @ 32K, `15/16` @ 64K/128K, `14/16` @ 256K) | — | **`21.76 GB` flat VRAM · `231–258 tok/s` up to 256K!** |
+| **RTX 4090 Live Continual Memory (`128` facts + `16` reversals, `/geofield/remember`)** | `0%` live writes | **`64/64 (100.0%)` in `10.44 KB`** (`0` false triggers) | — | **`100%` 1-shot + reversal recall @ `248.4 tok/s`!** |
 | **Official `HumanEval(164)`** | `153/164` (`93.29%`) | **`155/164 (94.51%)`** | **`155/164 (94.51%)`** | **`+1.22 pp`** AND faster/shorter (`Q4` & `Q2`) |
 | **`HardAlgo(24)`** (Unseen Hard Python) | `12/24` (`50.00%`) | **`16/24 (66.67%)`** | `9/24` (`37.50%`) | **`+16.67 pp` (`1.33×`)** AND `6.2%` faster |
 | **Official `LiveCodeBench-v6(80)`** (Held-out 2025) | `50/80` (`62.50%`, Hard `0/12`) | **`52/80 (65.00%, Hard 1/12)`** | **`51/80 (63.75%, Hard 3/12 = 25%!)`** | **`+2.50 pp` (`Q4`) / `+1.25 pp` (`Q2`)** — BOTH beat Stock! |
 | **Official `GSM8K(100)`** | `90/100` (`90.0%`) | **`90/100 (90.0%)`** | **`93/100 (93.0%)`** | Tied `Q4` / **`+3.0 pp` & `15%` faster** `Q2_K` |
 | **Native 3–5 Step Qwen4 Agentic Tools (`32`, `bf16`)** | `32/32` (`361.4s`) | **`32/32` (`285.0s`, `21.1%` faster)** | — | `100%` preserved & `21.1%` faster (`WT2-4K` `6.3959 → 6.3759`) |
-| **`GeoField v7` 1M-Context KV Cache (`16K/32K/64K` RULER-MK16)** | `0/48` rotating / `21.5 GB` @ 1M | **`46/48 (95.8%)` in `11.7 MB` flat GPU KV** | — | **`106.8×` smaller @ 64K / `2,048×` smaller @ 1M!** |
 
 ### 1. `GeoField v6.5` on `Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, `1M` Context — `1× H200 SXM`) ([Release `v0.8.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.8.0))
 

@@ -497,6 +497,40 @@ All 6 raw benchmark JSON logs are archived locally in `results/geofield_torch/qw
 
 ---
 
+## Suite 21 — Native C++/CUDA `llama.cpp` `GeoField v7` 1M-Context KV Cache + `10.44 KB` Continual Memory on Consumer `24 GB RTX 4090` ([geofield_llamacpp/](geofield_llamacpp/))
+
+Ported `GeoField v7` Two-Tier `O(1)` GPU KV Cache (`--geofield-v7 1536`, decoupling `-c 1048576` logical context from `16.7 MB` physical Tier-1 GPU KV + zero QSA indexer VRAM) and `40 KB` Confidence-Gated Continual Memory (`/geofield/remember`, `/geofield/forget`, `/geofield/memory`) directly into native C++/CUDA `llama.cpp` (`17` files, `+212/-10` lines + `3` self-contained modules, zero `ggml/` overlap). Evaluated live on **`1× NVIDIA GeForce RTX 4090 (24 GB)`** running `LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF` (`Q4_K_M` + Vision `mmproj-Q8_0` + `MTP-Q4_0` ALL-IN-ONE):
+
+### A. 24 GB Consumer RTX 4090 Context VRAM Wall (`Q4_K_M` + Vision + `MTP-Q4_0` All-in-One)
+
+| Context Window (`-c`) | **Stock `llama.cpp`** | **`GeoField v7` (`--geofield-v7 1536`)** |
+|---|---:|---|
+| **`128K` (`-c 131072`)** | **OOM (Crash)** | **PASS — `21.75 / 23.99 GB` VRAM** |
+| **`256K` (`-c 262144`)** | **OOM (Crash)** | **PASS — `21.76 / 23.99 GB` VRAM** |
+| **`1M` (`-c 1048576`)** | **OOM (Crash)** | **PASS — `21.69 / 23.99 GB` VRAM · `227.41 tok/s`** |
+
+### B. Live Non-Repetitive WikiText-2 16-Needle RULER-MK16 (`16K`–`256K`, `Q4_K_M` + Vision + `MTP-Q4_0` on 24 GB RTX 4090)
+
+| Context Length (Non-Repetitive WikiText-2) | Exact Prompt Tokens | **16-Needle Recall** | Peak GPU VRAM (`nvidia-smi`) | Sustained Decode Speed (+ `MTP-Q4_0`) | Wall Time |
+|---|---:|---:|---:|---:|---:|
+| **`16K`** | `15,335` | **`14/16 (87.5%)`** | **`21.75 GB`** | **`238.94 tok/s`** | `26.3s` |
+| **`32K`** | `29,605` | **`16/16 (100.0%)`** | **`21.76 GB`** | **`238.47 tok/s`** | `41.0s` |
+| **`64K`** | `58,609` | **`15/16 (93.8%)`** | **`21.75 GB`** | **`230.64 tok/s`** | `67.8s` |
+| **`128K`** *(Stock OOMs!)* | `116,976` | **`15/16 (93.8%)`** | **`21.75 GB`** | **`257.83 tok/s`** | `125.9s` |
+| **`256K`** *(Stock OOMs!)* | `232,356` | **`14/16 (87.5%)`** | **`21.76 GB`** | **`255.99 tok/s`** | `238.9s` |
+| **Combined `16K–256K`** | `15K–232K` | **`74/80 (92.5%)`** | **`21.76 GB` FLAT** | **`230.6–257.8 tok/s`** | — |
+
+### C. Live 4-Round `40 KB` Continual Memory Gauntlet (`64` Queries via `/geofield/remember` on 24 GB RTX 4090)
+- **Stored:** `128` multi-property facts across 4 sequential rounds + `16` atomic reversals in **`10.44 KB` (`10,690` bytes)**
+- **Standard Multi-Property (`32`):** **`32/32 (100.0%)`**
+- **Atomic Reversals (`16`):** **`16/16 (100.0%)`**
+- **Off-Topic Distractors (`16`):** **`16/16 (100.0%)`** (**`0` false gate triggers!**)
+- **Total:** **`64/64 (100.0%)`** at **`248.40 tok/s`** with `MTP-Q4_0`!
+
+Raw verified JSON archived at `results/geofield_torch/qwen4_35b_v8/gguf_bench/rtx4090_v7_1m_bench.json` and `LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF/benchmarks/rtx4090_v7_1m_bench.json`.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh
