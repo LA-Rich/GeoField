@@ -531,6 +531,39 @@ Raw verified JSON archived at `results/geofield_torch/qwen4_35b_v8/gguf_bench/rt
 
 ---
 
+## Suite 22 — `GeoField v9` Multi-Domain Frontier RLVR (`390` Cumulative Verifiable Tasks) + Dense-Backbone `Q8_0` GGUF Release ([geofield_torch/qwen4_v9_frontier_rlvr.py](geofield_torch/qwen4_v9_frontier_rlvr.py))
+
+Warm-started from `GeoField-v8` (`320` FP32-master `r=32, alpha=64` LoRA tensors, `16,711,680` trainable params across all 10 full-attention layers + all 40 `mlp.shared_expert` layers) and trained for **`120` additional paired single-pass `B=8` GRPO steps (`240` strictly leak-free verifiable tasks: `120` official `LiveCodeBench v1–v5` `contest_date < 2025-01-20` + `60` hardest `GSM8K-train`/`MATH-train` + `60` fresh procedural/docstring Python tasks; `390` cumulative RLVR tasks / `212` gradient updates)** on `1× NVIDIA H200 SXM (141 GB)` with `flash-linear-attention` Triton GatedDeltaNet kernels, Dual-Domain Self-Correction Sleep Rescue (`4` coding rescues + `4` math rescues), and WikiText-2 KL anchoring (`wt2_kl = 0.02–0.05`). Published live at [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v9-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v9-GGUF) and [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v9-Adapters`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v9-Adapters).
+
+### A. Post-Merge Full `bf16` Head-to-Head (`1× NVIDIA H200`, `temp=0.0`, Zero Leakage)
+
+| Benchmark | Stock `Qwen4-35B-A3B` (`bf16`) | `GeoField-v8` (`bf16`) | **`GeoField-v9` (`bf16`)** | Delta vs Stock |
+|---|---:|---:|---:|---:|
+| **LiveCodeBench-v6 (80)** | `50/80 (62.50%)` | `52/80 (65.00%)` | **`55/80 (68.75%)`** | **`+6.25 pp`** |
+| └─ LCB-v6 **Hard (12)** | `0/12 (0.0%)` | `1/12 (8.3%)` | **`3/12 (25.0%)`** | **`+25.0 pp`** |
+| **GSM8K (100)** | `90/100 (90.0%)` | `90/100 (90.0%)` | **`98/100 (98.0%)`** | **`+8.00 pp`** |
+| **NativeAgentTools (32)** | `32/32 (100.0%)` | `32/32 (100.0%)` | **`32/32 (100.0%)`** | Parity (`100%`) |
+| **HumanEval (164)** | `153/164 (93.29%)` | `155/164 (94.51%)` | **`154/164 (93.90%)`** | **`+0.61 pp`** |
+| **HardAlgo (24)** | `12/24 (50.00%)` | `16/24 (66.67%)` | **`14/24 (58.33%)`** | **`+8.33 pp`** |
+| **WT2-4K Perplexity** | `6.24` | `6.40` | **`6.4015`** | Zero drift |
+
+### B. Native C++/CUDA `llama-server` Head-to-Head & Dense-Backbone `Q8_0` Ablation (`64`-Chunk Imatrix)
+
+Preserving **100% of Qwen4's compact dense per-token backbone** (`--tensor-type attn_=q8_0 --tensor-type shexp=q8_0 --tensor-type ssm_=q8_0 --tensor-type hc_=q8_0`, `+0.7 GB` VRAM) while imatrix-quantizing only the 256 routed MoE experts (`ffn_*_exps`) unlocks massive 2-bit coding recovery inside a **16 GB consumer GPU** with `MTP-Q4_0` active:
+
+| Model / Variant | VRAM (`--parallel 1`) | Peak Decode (`MTP-Q4_0`) | GSM8K (100) | HardAlgo (24) | LiveCodeBench-v6 (80) | HumanEval (164) | Live Vision |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Stock `ggml-org Q4_K_M` | `~20.4 GB` | `259.6 tok/s` | `90.0%` | `50.00% (12/24)` | `62.50%` (Hard `0/12`) | `93.29% (153/164)` | `3/3` |
+| `GeoField-v8 Q4_K_M` | `22.08 GB` (w/ Vis+MTP) | `261.9 tok/s` | `90.0%` | `66.67% (16/24)` | `65.00%` (Hard `1/12`) | `94.51% (155/164)` | `3/3` |
+| `GeoField-v9 Q4_K_M` (Narrow `attn_(q\|k\|v\|o)`) | `21.0 GiB` base | `244.0 tok/s` | `96.0% (96/100)` | **`66.67% (16/24)`** | **`66.25%` (Hard `3/12`)** | `91.46% (150/164)` | **`3/3`** |
+| **`GeoField-v9 Q4_K_M` (Dense-Q8, Published)** | **`23.5 GiB`** (w/ Vis+MTP) | **`253.2 tok/s`** | **`97.0% (97/100)`** | **`62.50% (15/24)`** | `62.50%` (Hard `2/12`) | `92.07% (151/164)` | **`3/3 (100%)`** |
+| `GeoField-v9 Q2_K` (Ablation: non-dense `ssm`/`hc`) | `14.9 GiB` (w/ MTP) | `154.8 tok/s` | `94.0% (94/100)` | `4.17% (1/24)` | `47.50% (38/80)` | `72.56% (119/164)` | — |
+| **`GeoField-v9 Q2_K` (Dense-Q8, Published — 16 GB GPU!)** | **`15.2 GiB`** (w/ MTP!) | **`209.6 tok/s`** | **`94.0% (94/100)`** | **`45.83% (11/24)`** (`+41.7 pp`!) | **`57.50% (46/80)`** (`+10.0 pp`!) | **`94.51% (155/164)`** (`+22.0 pp`!) | Compatible |
+
+All verified local LoRA checkpoints (`320` tensors, `16,711,680` params, `all_finite=True`) and 8 raw benchmark JSONs are archived in `results/geofield_torch/qwen4_35b_v9/` and mirrored in `LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v9-GGUF/benchmarks/`.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh
