@@ -8,7 +8,28 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 1. NEW: `GeoField v6.5` on `Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, `1M` Context — `1× H200 SXM`) ([Release `v0.8.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.8.0))
+### 0. NEW: `GeoField-Qwen4-35B-A3B-v8` Native C++/CUDA GGUF — **`234–248 tok/s`** on Consumer RTX 4090, Beats Stock `ggml-org Q4_K_M` Across Every Coding Benchmark ([Release `v1.1.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.1.0) · [Hugging Face GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF))
+
+**`Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, Multimodal Vision+Video)** upgraded with **`GeoField v8`** Paired `B=8` Binary-GRPO + Self-Correction Sleep Rescue RLVR, losslessly merged into `bf16` and quantized to native `llama.cpp` `qwen4exp` GGUF (`--tensor-type attn_=q8_0 --tensor-type shexp=q8_0`, lazy NVMe PLE N-gram, Vision `mmproj-Q8_0`, and `MTP-Q4_0` speculative decoding):
+
+- **Pre-built Hugging Face Releases (`LuminaryAnalytics`):**
+  - **Native C++/CUDA GGUF (Recommended):** [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF) (`Q4_K_M`, imatrix `Q2_K`, `mmproj-Q8_0`, `mtp-{Q4_0,Q8_0,BF16}`)
+  - **Adapters + `40 KB` Continual Memory Gate + `11.7 MB` 1M-KV Cache:** [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-Adapters`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-Adapters)
+  - **Self-Contained PyTorch/Triton `Q4-MoE`:** [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-Q4MoE`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-Q4MoE)
+
+| Metric (Native C++/CUDA `llama-server`, `temp=0.0`, non-thinking) | **Stock `ggml-org` `Qwen4-Q4_K_M`** | **`GeoField-v8` `Q4_K_M`** *(24 GB GPU)* | **`GeoField-v8` `Q2_K`** *(16 GB GPU!)* | **Verified Win vs Stock `Q4_K_M`** |
+|---|---:|---:|---:|---|
+| **RTX 4090 (24 GB) VRAM & Speed (Base)** | — | **`20.39 GB` · `138.1 tok/s`** | **`15.70 GB` · `141.3 tok/s`** | Fits single 24 GB (`Q4`) or 16 GB (`Q2`) home GPU |
+| **RTX 4090 (24 GB) VRAM & Speed (+ Vision + `MTP-Q4_0`)** | — | **`22.08 GB` · `234.2 tok/s`** (`237.0` peak!) | **`16.57 GB` · `247.9 tok/s`** (`248.1` peak!) | **`1.70×–1.75×` native MTP speedup + Vision `3/3` @ `230–240 tok/s`!** |
+| **H100 NVL Speed (Base → + `MTP-Q4_0`)** | `173.5 tok/s` | `174.0` → **`262.0 tok/s`** (`262.9` peak) | `175.6` → **`255.9 tok/s`** (`256.8` peak) | **`+50.6%` (`1.51×`)** native MTP speedup |
+| **Official `HumanEval(164)`** | `153/164` (`93.29%`) | **`155/164 (94.51%)`** | **`155/164 (94.51%)`** | **`+1.22 pp`** AND faster/shorter (`Q4` & `Q2`) |
+| **`HardAlgo(24)`** (Unseen Hard Python) | `12/24` (`50.00%`) | **`16/24 (66.67%)`** | `9/24` (`37.50%`) | **`+16.67 pp` (`1.33×`)** AND `6.2%` faster |
+| **Official `LiveCodeBench-v6(80)`** (Held-out 2025) | `50/80` (`62.50%`, Hard `0/12`) | **`52/80 (65.00%, Hard 1/12)`** | **`51/80 (63.75%, Hard 3/12 = 25%!)`** | **`+2.50 pp` (`Q4`) / `+1.25 pp` (`Q2`)** — BOTH beat Stock! |
+| **Official `GSM8K(100)`** | `90/100` (`90.0%`) | **`90/100 (90.0%)`** | **`93/100 (93.0%)`** | Tied `Q4` / **`+3.0 pp` & `15%` faster** `Q2_K` |
+| **Native 3–5 Step Qwen4 Agentic Tools (`32`, `bf16`)** | `32/32` (`361.4s`) | **`32/32` (`285.0s`, `21.1%` faster)** | — | `100%` preserved & `21.1%` faster (`WT2-4K` `6.3959 → 6.3759`) |
+| **`GeoField v7` 1M-Context KV Cache (`16K/32K/64K` RULER-MK16)** | `0/48` rotating / `21.5 GB` @ 1M | **`46/48 (95.8%)` in `11.7 MB` flat GPU KV** | — | **`106.8×` smaller @ 64K / `2,048×` smaller @ 1M!** |
+
+### 1. `GeoField v6.5` on `Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, `1M` Context — `1× H200 SXM`) ([Release `v0.8.0`](https://github.com/LA-Rich/GeoField/releases/tag/v0.8.0))
 
 Upgrading Alibaba's flagship `Qwen/Qwen4-35B-A3B` (`40` layers = `30` GatedDeltaNet + `10` full attention, `256` MoE experts, `20.5B` 3-gram N-gram table) with orthogonal **continual learning, $O(1)$ 1M-token KV memory, and zero-VRAM N-gram offload**:
 

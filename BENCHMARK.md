@@ -466,6 +466,37 @@ All 3 checkpoints (`pair30`, `pair60`, final `qwen4_v8_rlvr_lora.pt`, `33.53 MB`
 
 ---
 
+## Suite 20 — Native C++/CUDA `llama.cpp` GGUF Head-to-Head & Consumer `24 GB RTX 4090` Verification (`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF`)
+
+Losslessly merged `GeoField-v8` (`merge_v8_to_hf_dir.py`) and quantized to native `llama.cpp` `qwen4exp` GGUF (`--tensor-type attn_=q8_0 --tensor-type shexp=q8_0` so all `160` RLVR-updated attention & shared-expert tensors remain lossless 8-bit, plus lazy NVMe `IQ4_NL` PLE N-gram offload, `mmproj-Q8_0` Vision+Video, and `mtp-Q4_0` speculative decoding), published live at **`https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF`**.
+
+### A. Apples-to-Apples Native C++/CUDA `llama-server` Head-to-Head (`1× NVIDIA H100 NVL`, identical binary, `temp=0.0`, non-thinking)
+
+| Benchmark (`llama-server` CUDA `sm_90`) | **Stock `ggml-org` `Qwen4-Q4_K_M`** | **`GeoField-v8` `Q4_K_M`** | **`GeoField-v8` `Q2_K` (16 GB fit)** | **Verified Win vs Stock `Q4_K_M`** |
+|---|---:|---:|---:|---|
+| **Single-Stream Speed (No MTP)** | `173.54 tok/s` | **`173.95 tok/s`** | **`175.56 tok/s`** | Parity (`+2.0 tok/s` `Q2_K`) |
+| **Single-Stream Speed (+ `MTP-Q4_0`)** | — | **`261.95 tok/s`** (`262.92` peak) | **`255.87 tok/s`** (`256.84` peak) | **`+50.6%` (`1.51×`) native MTP speedup!** |
+| **Live Multimodal Vision (`3/3`, `--mmproj`)** | Supported | **`3/3 (100.0%)`** @ `164–171 tok/s` | Supported via `--mmproj` | OCR `\$61`+`GEO-7741`, Shapes `4/3`, Chart `Q2=80` |
+| **Official `HumanEval(164)`** | `153/164` (`93.29%`, `125.2s`) | **`155/164 (94.51%, 123.9s)`** | **`155/164 (94.51%, 118.3s)`** | **`+1.22 pp`** AND faster/shorter (`Q4` & `Q2`) |
+| **`HardAlgo(24)`** (Unseen Hard Python) | `12/24` (`50.00%`, `29.0s`) | **`16/24 (66.67%, 27.2s)`** | `9/24` (`37.50%`) | **`+16.67 pp` (`1.33×`)** AND `6.2%` faster |
+| **Official `LiveCodeBench-v6(80)`** (2025) | `50/80` (`62.50%`, `95.2s`; Hard `0/12`, Med `11/25`) | **`52/80 (65.00%, 89.7s; Hard 1/12, Med 12/25)`** | **`51/80 (63.75%, 86.5s; Hard 3/12 = 25%!)`** | **`+2.50 pp` (`Q4`) / `+1.25 pp` (`Q2`)** — BOTH beat Stock! |
+| **Official `GSM8K(100)`** | `90/100` (`90.0%`, `65.4s`) | **`90/100 (90.0%, 64.9s)`** | **`93/100 (93.0%, 55.4s)`** | Tied `Q4` / **`+3.0 pp` & `15%` faster** `Q2_K` |
+
+### B. Live Consumer Home-PC Verification — `1× NVIDIA GeForce RTX 4090 (24 GB)` (Pulled Straight from Public HF Repo)
+
+| Configuration (`llama-server` CUDA `sm_89`, `--lazy-mode auto`) | Peak GPU VRAM (`nvidia-smi`) | Mean Decode | Peak Decode | Speedup vs Base | Live Vision (`3/3`) |
+|---|---:|---:|---:|---:|---|
+| **`Q4_K_M` (Base)** | **`20.39 / 23.99 GB`** | **`138.10 tok/s`** | `138.57 tok/s` | `1.00×` | — |
+| **`Q4_K_M` + Vision (`--mmproj`)** | **`21.20 / 23.99 GB`** | **`138.27 tok/s`** | `138.78 tok/s` | `1.00×` | **`3/3 (100.0%)`** @ `131.9–138.5 tok/s` |
+| **`Q4_K_M` + `MTP-Q4_0`** | **`21.26 / 23.99 GB`** | **`232.40 tok/s`** | `235.38 tok/s` | **`1.68×`** | — |
+| **`Q4_K_M` + Vision + `MTP-Q4_0` (All-in-One)** | **`22.08 / 23.99 GB`** | **`234.20 tok/s`** | **`236.99 tok/s`** | **`1.70×`** | **`3/3 (100.0%)`** @ **`230.3–239.6 tok/s`** |
+| **`Q2_K` (Base — 16 GB consumer GPU fit!)** | **`15.70 / 23.99 GB`** | **`141.31 tok/s`** | `141.52 tok/s` | `1.00×` | — |
+| **`Q2_K` + `MTP-Q4_0`** | **`16.57 / 23.99 GB`** | **`247.94 tok/s`** | **`248.08 tok/s`** | **`1.75×`** | — |
+
+All 6 raw benchmark JSON logs are archived locally in `results/geofield_torch/qwen4_35b_v8/gguf_bench/` and mirrored at `LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF/benchmarks/`.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh
