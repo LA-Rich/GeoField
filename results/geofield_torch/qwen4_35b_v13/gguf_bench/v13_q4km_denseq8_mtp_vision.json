@@ -1,0 +1,71 @@
+{
+  "tag": "geofield_v13_q4km_denseq8_mtp_vision",
+  "speed": {
+    "mean_decode_tok_s": 215.36,
+    "peak_decode_tok_s": 221.25,
+    "mean_prefill_tok_s": 101.8,
+    "runs": [
+      214.59,
+      221.25,
+      210.24
+    ]
+  },
+  "vision_3": {
+    "passed": 3,
+    "total": 3,
+    "pct": 100.0,
+    "details": [
+      {
+        "id": "ocr_invoice",
+        "pass": true,
+        "tok_s": 267.11,
+        "reply": "Based on the invoice:\n\n- **GPU Compute**: 14 hours \u00d7 $3 = **$42**\n- **Storage Fee**: **$19**\n\n**Total Cost** = $42 + $19 = **$61**\n\n**Code shown at the bottom**: **GEO-7741**\n\n\u2705 Final Answer: **Total Cost: $61, Code: GEO"
+      },
+      {
+        "id": "shapes_count",
+        "pass": true,
+        "tok_s": 259.39,
+        "reply": "Based on the image provided:\n\n- There are **4 red circles** in the top row.\n- There are **3 blue squares** in the bottom row.\n\n\u2705 Final answer:\n**Red circles: 4**  \n**Blue squares: 3**"
+      },
+      {
+        "id": "bar_chart",
+        "pass": true,
+        "tok_s": 263.4,
+        "reply": "Based on the bar chart provided:\n\n1.  **Identify the tallest bar:** The tallest bar on the chart corresponds to **Q2**.\n2.  **Read the numeric value:** The number displayed directly above the Q2 bar is **80**.\n\nTherefore"
+      }
+    ]
+  },
+  "gsm8k_100": {
+    "passed": 96,
+    "total": 100,
+    "pct": 96.0,
+    "wall_s": 51.1,
+    "avg_tokens": 144.3
+  },
+  "hard_algo_24": {
+    "passed": 14,
+    "total": 24,
+    "pct": 58.33,
+    "wall_s": 24.2,
+    "avg_tokens": 348.3
+  },
+  "livecodebench_v6_80": {
+    "passed": 51,
+    "total": 80,
+    "pct": 63.75,
+    "wall_s": 78.0,
+    "avg_tokens": 266.7,
+    "by_diff": {
+      "easy": "38/43 (88.4%)",
+      "hard": "2/12 (16.7%)",
+      "medium": "11/25 (44.0%)"
+    }
+  },
+  "humaneval_164": {
+    "passed": 154,
+    "total": 164,
+    "pct": 93.9,
+    "wall_s": 104.0,
+    "avg_tokens": 200.1
+  }
+}

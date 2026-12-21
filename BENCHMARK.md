@@ -652,6 +652,35 @@ All 4 locally `torch.load`-verified LoRA checkpoints (`380` tensors, `22,609,920
 
 ---
 
+## Suite 26 — `GeoField v13` Unified 3-Stream Replay + Polyglot Lumi Agentic RLVR (**`80.87%` All-Time Tier-1 Macro Record**, **`83.33%` AIME 2025 & Combined Record**, **`80.00% / 85.00%` LCB-v6**, **`215.4 tok/s`**) ([geofield_torch/qwen4_v13_unified_replay_rlvr.py](geofield_torch/qwen4_v13_unified_replay_rlvr.py), [geofield_torch/v13_polyglot_agentic_tasks.py](geofield_torch/v13_polyglot_agentic_tasks.py))
+
+Initialized from the verified convex-hull midpoint (`0.50*v11 + 0.50*v12`, `cos(v11, v12) = 1.00000`, `||v12 - v11|| = 0.1392`) and trained across **3 balanced on-policy 3-stream replay rounds (`81` updates: Polyglot Python/JS/Rust multi-file agentic repos + Hard/Med LiveCodeBench v1–v5 + Hard DAPO-Math-17k + Lumi Flywheel SFT + `WikiText-2` KL anchor, final `wt2_kl = 0.0256`, flat `77.1 GB` peak VRAM, truncations down `-29%` `66→47`, `0` post-pass tool calls)** on `1× NVIDIA H200 SXM (141 GB)`. Published live at [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-GGUF) and [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-Adapters`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-Adapters).
+
+### A. Official Tier-1 `16K` Thinking & Held-Out Polyglot Multi-File Agentic Leaderboard (`Q4_K_M`, Single 24 GB Consumer GPU, `temp=0.0`)
+
+| Benchmark | `GeoField-v11` | `GeoField-v12` | **`GeoField-v13 Q4_K_M` (3B Active)** | Highlight / Delta |
+|---|---:|---:|---:|---|
+| **AIME 2025 (30)** | `21/30 (70.00%)` | `22/30 (73.33%)` | **`25/30 (83.33%, trunc=5)`** | **`+10.00 pp` vs `v12` / `+13.33 pp` vs `v11` — ALL-TIME RECORD (beats `24/30` `v11∪v12` union!)** |
+| **AIME 2024 (30)** | `27/30 (90.00%)` | `27/30 (90.00%)` | **`25/30 (83.33%, trunc=4)`** | `4,915` avg tok |
+| **AIME 24+25 Combined (60)** | `48/60 (80.00%)` | `49/60 (81.67%)` | **`50/60 (83.33%)`** | **NEW ALL-TIME RECORD (`+1.66 pp` vs `v12`, `+3.33 pp` vs `v11`)** |
+| **LiveCodeBench-v6 (80) Pass@1** | `65/80 (81.25%)` | `59/80 (73.75%)` | **`64/80 (80.00%)`** (`Easy 95.3%`, **`Med 80.0%`**, `Hard 25.0%`) | **`+6.25 pp` recovered vs `v12` (`Med 80.0%` & `Easy 95.3%` records!)** |
+| **LiveCodeBench-v6 (80) 2-Turn** | `70/80 (87.50%)` | `66/80 (82.50%)` | **`68/80 (85.00%)`** (`Easy 97.7%`, **`Med 88.0%`**, `Hard 33.3%`) | **`+2.50 pp` vs `v12` (`Med 88.0%` record!)** |
+| **GPQA-Diamond (198 PhD Science)** | `154/198 (77.78%)` | `161/198 (81.31%)` | **`157/198 (79.29%)`** | **`+1.51 pp` vs `v11`** (beats `o1` `75.7%`, DeepSeek-R1 `671B` `71.5%`) |
+| **Tier-1 Macro Avg (`AIME-60` + `GPQA` + `LCB-P1`)** | `79.68%` | `78.91%` | **`80.87%`** | **NEW ALL-TIME FLAGSHIP RECORD — first `GeoField` over `80%` macro!** |
+| **Held-Out Polyglot-16 (Python + JS + Rust)** | — | — | **`11/16 (68.75%)` pass & clean-stop** | **`100%` clean-stop on passing tasks (`0` post-pass, `0` distractor reads, `81.2%` parallel reads, `mean_rew +13.7%`, `avg_turns 5.06`)** |
+| **`v12` Agentic-16 (`max_turns=6`)** | `0.2250` rew | `0.2937` rew | **`0.3125` rew** (`avg_turns 5.12`) | Highest stopping reward (`0.3125`) & fastest turns (`5.12` vs `5.81`) |
+
+### B. Fast Non-Thinking & Multimodal CUDA Verification (`Dense-Backbone Q8_0`, `per_layer_token_embd=Q4_0`, `MTP-Q4_0`, H200)
+
+| Variant | Size / VRAM Fit | Speed (`MTP-Q4_0`) | GSM8K (100) | HardAlgo (24) | Non-Think LCB-v6 (80) | HumanEval (164) | Live Vision `3/3` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`GeoField-v13 Q4_K_M` (3 shards)** | **`32.5 GiB`** / Single 24 GB GPU | **`215.4 tok/s`** (`221.3` peak) | **`96.0% (96/100)`** (`+3 pp` vs `v11`/`v12`!) | `58.33% (14/24)` | **`63.75% (51/80)`** *(All-time record!)* | **`93.90% (154/164)`** | **`3/3 (100%)`** (`259–267 tok/s`) |
+| **`GeoField-v13 Q2_K` (2 shards)** | `25.2 GiB` / **Single 16 GB GPU** | `154.9 tok/s` (`187.0` peak) | **`98.0% (98/100)`** *(Ties record!)* | `33.33% (8/24)` | `57.50% (46/80)` (`Easy 90.7%`) | `85.98% (141/164)` | Compatible (`mmproj-Q8_0`) |
+
+All 4 locally verified LoRA checkpoints (`380` tensors, `22,609,920` params, `all_finite=True`, `190/190` nonzero `lora_b`) and all 7 raw JSONs are archived in `results/geofield_torch/qwen4_35b_v13/` and mirrored at `LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-GGUF/benchmarks/`.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh

@@ -8,7 +8,24 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 0a. NEW (`v1.6.0`): `GeoField-Qwen4-35B-A3B-v12` — **`81.31%` GPQA-Diamond Record, `90.00%` AIME 2024 & `-50%` Redundant Agentic Tool Calls on a Single 24 GB GPU** ([Release `v1.6.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.6.0) · [HF v12 GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v12-GGUF) · [HF v12 Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v12-Adapters))
+### 0a. NEW (`v1.7.0`): `GeoField-Qwen4-35B-A3B-v13` — **`80.87%` All-Time Tier-1 Macro Record, `83.33%` AIME 2025 & Combined Record, `80.00% / 85.00%` LCB-v6 & `215.4 tok/s` on a Single 24 GB GPU** ([Release `v1.7.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.7.0) · [HF v13 GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-GGUF) · [HF v13 Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-Adapters))
+
+**`GeoField v13`** unifies `v11` and `v12` via a **Convex-Hull Warm-Start (`0.50*v11 + 0.50*v12`)** followed by **Balanced 3-Stream Replay RLVR** (Polyglot Python/JS/Rust Multi-File Agentic + Hard/Med LiveCodeBench + Hard DAPO-Math + Lumi Flywheel Sleep Consolidation) — becoming the first `GeoField` release over **`80%` macro average across all three Tier-1 pillars simultaneously**:
+
+| Official Tier-1 `16K` Thinking & Polyglot Benchmark (`Q4_K_M`, `temp=0.0`, 3B Active) | **`GeoField-v13 Q4_K_M`** | `GeoField-v12 Q4_K_M` | `GeoField-v11 Q4_K_M` | DeepSeek-R1 `671B` | `o3-mini (high)` / `o1` |
+|---|---:|---:|---:|---:|---:|
+| **`AIME 2025 (30)`** | **`25/30 (83.33%)`** *(Record!)* | `22/30 (73.33%)` | `21/30 (70.00%)` | `70.0%` | — |
+| **`AIME 2024 (30)`** | **`25/30 (83.33%)`** | `27/30 (90.00%)` | `27/30 (90.00%)` | `79.8%` | `87.3%` (`o3-mini`) / `83.3%` (`o1`) |
+| **`AIME 24+25 Combined (60)`** | **`50/60 (83.33%)`** *(Record!)* | `49/60 (81.67%)` | `48/60 (80.00%)` | `~74.9%` | — |
+| **`LiveCodeBench-v6 (80) Pass@1 / 2-Turn`** | **`80.00% / 85.00%`** *(Med `80/88%`)* | `73.75% / 82.50%` | **`81.25% / 87.50%`** | `~65.9%` | `~74%` (`o3-mini`) |
+| **`GPQA-Diamond (198 PhD Science)`** | **`157/198 (79.29%)`** | **`161/198 (81.31%)`** | `154/198 (77.78%)` | `71.5%` | `79.7%` (`o3-mini`) / `75.7%` (`o1`) |
+| **Tier-1 Macro Avg (`AIME-60` + `GPQA` + `LCB-P1`)** | **`80.87%`** *(ALL-TIME RECORD!)* | `78.91%` | `79.68%` | `~70.8%` | — |
+| **Held-Out Polyglot-16 (Python + JS + Rust)** | **`11/16` pass & clean-stop (`81.2%` par reads, `0` waste)** | — | — | — | — |
+
+- **Fast Non-Thinking + Vision + MTP (`llama-server`, H200):** **`v13 Q4_K_M` (`32.5 GiB`, 3 shards)** hits **`215.4 tok/s`** (`221.3` peak), **`Vision 3/3 (100%)` @ `259–267 tok/s`**, **`GSM8K 96.0%`**, **`HumanEval 93.90%`**, **`Non-Think LCB-v6 63.75%` record**; **`v13 Q2_K` (`25.2 GiB`, 16 GB GPU fit)** hits **`GSM8K 98.0%`** & **`187.0 tok/s` peak**!
+- **Next Frontier Roadmap (`GEOFIELD_KIMI_PLAN.md`):** Transfers `GeoField`'s dense-backbone surgical LoRA ("Carve-and-Heal"), GEAR Memory Gate, and polyglot RLVR directly onto compressed `2.8T` **`Kimi-K3.1-Pro-E8RM13`** (`336E` / `560E`).
+
+### 0b. (`v1.6.0`) `GeoField-Qwen4-35B-A3B-v12` — **`81.31%` Peak GPQA-Diamond & `-50%` Redundant Agentic Tool Calls** ([Release `v1.6.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.6.0) · [HF v12 GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v12-GGUF) · [HF v12 Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v12-Adapters))
 
 **`GeoField v12`** builds on **`GeoField v11`** with **Multi-Turn Agentic Coding RLVR**, **Execution-Verified Early-Stopping**, **Lumi (`resonant-client`) Flywheel Sleep Consolidation**, and **GEAR-Hardened Transactional Continual Memory** (`25% → 100%` adversarial retention):
 
