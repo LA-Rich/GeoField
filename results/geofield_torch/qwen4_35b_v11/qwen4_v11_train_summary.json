@@ -1,0 +1,66 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "rlvr_training": {
+    "mode": "v11_full_horizon_dapo_230target",
+    "warm_start_lora": "/workspace/geofield_qwen4_v10/qwen4_v10_rlvr_lora.pt",
+    "rounds": 4,
+    "pairs": 216,
+    "tasks_seen": 432,
+    "mixed_groups": 153,
+    "dryrun_distilled": 11,
+    "math_rescued": 2,
+    "on_policy_syncs": 3,
+    "optimizer_updates": 228,
+    "round_summaries": [
+      {
+        "round": 1,
+        "dapo_groups": 33,
+        "trained_groups": 33,
+        "updates": 49,
+        "trunc": 175,
+        "dryrun_distilled": 3,
+        "math_rescued": 0,
+        "rollout_s": 3160.3,
+        "train_s": 2911.3,
+        "kl_end": 0.0243
+      },
+      {
+        "round": 2,
+        "dapo_groups": 33,
+        "trained_groups": 33,
+        "updates": 49,
+        "trunc": 138,
+        "dryrun_distilled": 3,
+        "math_rescued": 0,
+        "rollout_s": 2680.0,
+        "train_s": 2969.7,
+        "kl_end": 0.0366
+      },
+      {
+        "round": 3,
+        "dapo_groups": 47,
+        "trained_groups": 45,
+        "updates": 67,
+        "trunc": 83,
+        "dryrun_distilled": 4,
+        "math_rescued": 1,
+        "rollout_s": 2403.2,
+        "train_s": 3716.4,
+        "kl_end": 0.0272
+      },
+      {
+        "round": 4,
+        "dapo_groups": 42,
+        "trained_groups": 42,
+        "updates": 63,
+        "trunc": 122,
+        "dryrun_distilled": 1,
+        "math_rescued": 1,
+        "rollout_s": 3107.2,
+        "train_s": 3677.6,
+        "kl_end": 0.0314
+      }
+    ],
+    "elapsed_s": 24629.0
+  }
+}

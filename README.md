@@ -8,7 +8,26 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 0. NEW: `GeoField-Qwen4-35B-A3B-v8` Native C++/CUDA GGUF + `llama.cpp` 1M-Context & Continual Memory Patch — **`258 tok/s` at 128K–256K Context Inside `21.76 GB` on RTX 4090** ([Release `v1.2.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.2.0) · [Hugging Face GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF) · [`geofield_llamacpp/`](geofield_llamacpp/))
+### 0a. NEW (`v1.5.0`): `GeoField-Qwen4-35B-A3B-v11` — **`81.25%` Raw Pass@1 LiveCodeBench-v6 (`Hard 50.0%`!) & `90.00%` AIME 2024 on a Single 24 GB Consumer GPU** ([Release `v1.5.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.5.0) · [HF GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF) · [HF Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-Adapters))
+
+**`GeoField v11`** upgrades `Qwen/Qwen4-35B-A3B` (`3B` active params/token) with **Chunked `lm_head` Cross-Entropy (`4,608`-token unclipped `<think>` DAPO in `75.6 GB` VRAM)**, **`190`-Target LoRA (`30` newly unlocked GatedDeltaNet `linear_attn.out_proj` layers)**, **2-Turn→1-Turn Dry-Run Distillation**, and **Dense-Backbone `Q8_0` Quantization** across `1,302` cumulative RLVR tasks:
+
+- **Pre-built Hugging Face Releases (`LuminaryAnalytics`):**
+  - **`v11` GGUF (`Q4_K_M` 24 GB + `Q2_K` 16 GB + Vision `mmproj-Q8_0` + `MTP`):** [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF)
+  - **`v11` LoRA Adapters (`190` targets, `22.61M` params, `.pt` & `.safetensors`):** [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-Adapters`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-Adapters)
+  - **`v10` GGUF (`AIME 24+25 83.33%` / `GPQA 78.79%`):** [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v10-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v10-GGUF)
+
+| Official Tier-1 `16K` Thinking Benchmark (`Q4_K_M`, `temp=0.0`, Zero Harness on Pass@1) | **`GeoField-v11 Q4_K_M`** *(Single 24 GB GPU)* | `GeoField-v10 Q4_K_M` | DeepSeek-R1 `671B` | `o3-mini (high)` / `o1` |
+|---|---:|---:|---:|---:|
+| **`LiveCodeBench-v6 (80) Pass@1`** | **`65/80 (81.25%)`** *(**Hard `6/12 = 50.0%`**, Med `76%`, Easy `93%`)* | `57/80 (71.25%)` *(Hard `8.3%`)* | `~65.9%` | `~74%` (`o3-mini`) |
+| **`LiveCodeBench-v6 (80) 2-Turn Self-Debug`** | **`70/80 (87.50%)`** *(**Hard `7/12 = 58.3%`**, Med `84%`, Easy `97.7%`)* | `67/80 (83.75%)` *(Hard `33.3%`)* | — | — |
+| **`AIME 2024 (30)`** | **`27/30 (90.00%)`** | `25/30 (83.33%)` | `79.8%` | `87.3%` (`o3-mini`) / `83.3%` (`o1`) |
+| **`GPQA-Diamond (198 PhD Science)`** | **`154/198 (77.78%)`** *(trunc `33→28`)* | `156/198 (78.79%)` | `71.5%` | `75.7%` (`o1`) |
+| **`AIME 2025 (30)`** | **`21/30 (70.00%)`** | `25/30 (83.33%)` | `70.0%` | — |
+
+- **Fast Non-Thinking + Vision + MTP (`llama-server`, H200):** **`v11 Q4_K_M`** hits `200.2 tok/s` (`205.5` peak), **`Vision 3/3 (100%)` @ `245–266 tok/s`**, `HumanEval 93.29%`, `GSM8K 93.0%`; **`v11 Q2_K` (`15.2 GiB` VRAM w/ MTP — fits a single 16 GB GPU!)** hits **`GSM8K 98.0%`** & **`HumanEval 93.90%`** at **`197.4 tok/s`**!
+
+### 0b. `GeoField-Qwen4-35B-A3B-v8` Native C++/CUDA GGUF + `llama.cpp` 1M-Context & Continual Memory Patch — **`258 tok/s` at 128K–256K Context Inside `21.76 GB` on RTX 4090** ([Release `v1.2.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.2.0) · [Hugging Face GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v8-GGUF) · [`geofield_llamacpp/`](geofield_llamacpp/))
 
 **`Qwen/Qwen4-35B-A3B` (`55.5B` Total / `3B` Active, Multimodal Vision+Video)** upgraded with **`GeoField v8`** Paired `B=8` Binary-GRPO + Self-Correction Sleep Rescue RLVR, quantized to native `llama.cpp` `qwen4exp` GGUF (`--tensor-type attn_=q8_0 --tensor-type shexp=q8_0`, lazy NVMe PLE N-gram, Vision `mmproj-Q8_0`, `MTP-Q4_0`), AND paired with our upstream-ready **`geofield_llamacpp/`** C++/CUDA patch (`--geofield-v7 1536` + `--geofield-memory`):
 

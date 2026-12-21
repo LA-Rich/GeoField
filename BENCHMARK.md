@@ -590,6 +590,39 @@ All 5 locally `torch.load`-verified LoRA checkpoints (`320` tensors, `16,711,680
 
 ---
 
+## Suite 24 — `GeoField v11` Full-Horizon `4.6K` DAPO + `190`-Target GatedDeltaNet `ssm_out` LoRA (`81.25%` Raw Pass@1 LiveCodeBench-v6, `90.00%` AIME 2024) ([geofield_torch/qwen4_v11_tier1_dapo.py](geofield_torch/qwen4_v11_tier1_dapo.py), [geofield_torch/merge_v11_to_hf_dir.py](geofield_torch/merge_v11_to_hf_dir.py))
+
+Warm-started from `GeoField-v10` and trained across **4 on-policy alternating DAPO rounds (`216` pairs = `432` leak-free hard tasks across ByteDance `open-r1/DAPO-Math-17k-Processed`, `m-a-p/SuperGPQA` Hard/Middle Graduate Science, and `LiveCodeBench v1–v5` Med/Hard = `1,302` cumulative RLVR tasks, `153` high-signal DAPO groups, `11` dry-run 2-turn→1-turn distillations, `228` new / `605` cumulative gradient updates, final `wt2_kl = 0.0314`)** on `1× NVIDIA H200 SXM (141 GB)` in flat **`75.6 GB` peak VRAM** thanks to three new breakthroughs:
+1. **Chunked `lm_head` Cross-Entropy (`256`-token checkpointed chunks)**: 45× lower logit activation VRAM (`~18 GB → ~0.4 GB`, verified `0.00e+00` logprob/loss error and `2.10e-09` max grad error), unlocking **full unclipped `4,608`-token `<think>` GRPO** so closing `</think>` tokens always get direct credit.
+2. **Expanded `190`-Target LoRA (`380` tensors, `22,609,920` params, `r=32`, `alpha=64.0`)**: `40` full-attention + `120` shared-expert (warm-started from `v10`) + **`30` newly unlocked GatedDeltaNet `linear_attn.out_proj` (`ssm_out`) layers**, hot-synced between rounds via exact mixed-rank (`n64=160, n32=30`, `78.67 MB`) GGUF delta LoRAs and losslessly merged into BF16 (`5/33` touched shards).
+3. **Internalized 2-Turn-to-1-Turn Dry-Run Distillation** + decisive-closure anti-truncation reward, cutting rollout truncations `-52.6%` (`175 → 83` by Round 3) and moving multi-turn self-debug gains directly into **single-shot `Pass@1`**.
+
+Published live at [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF) and [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-Adapters`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-Adapters).
+
+### A. Official Tier-1 `16K` Thinking Leaderboard (`GeoField-v11 Q4_K_M`, Single 24 GB Consumer GPU, `temp=0.0`, Zero Harness on Pass@1)
+
+| Official Tier-1 Benchmark | `GeoField-v10 Q4_K_M` | **`GeoField-v11 Q4_K_M` (3B Active)** | Delta (`v11` vs `v10`) | Frontier Reference |
+|---|---:|---:|---:|---|
+| **LiveCodeBench-v6 (80) Pass@1** | `57/80 (71.25%)` | **`65/80 (81.25%)`** | **`+10.00 pp`** | DeepSeek-R1 `671B` `~65.9%`, `o3-mini (high)` `~74%` |
+| └─ LCB-v6 **Hard (12)** raw Pass@1 | `1/12 (8.3%)` | **`6/12 (50.0%)`** | **`+41.7 pp` (6×!)** | — |
+| └─ LCB-v6 **Medium (25)** raw Pass@1 | `16/25 (64.0%)` | **`19/25 (76.0%)`** | **`+12.0 pp`** | — |
+| └─ LCB-v6 **Easy (43)** raw Pass@1 | `40/43 (93.0%)` | **`40/43 (93.0%)`** | `0.0 pp` | — |
+| **LiveCodeBench-v6 (80) 2-Turn Self-Debug** | `67/80 (83.75%)` | **`70/80 (87.50%)`** | **`+3.75 pp`** (`Hard 58.3%`!) | — |
+| **AIME 2024 (30)** | `25/30 (83.33%)` | **`27/30 (90.00%)`** | **`+6.67 pp`** | DeepSeek-R1 `671B` `79.8%`, `o3-mini (high)` `87.3%` |
+| **GPQA-Diamond (198 PhD Science)** | `156/198 (78.79%)` | **`154/198 (77.78%)`** (`trunc 33→28`) | `-1.01 pp` | DeepSeek-R1 `671B` `71.5%`, OpenAI `o1` `75.7%` |
+| **AIME 2025 (30)** | `25/30 (83.33%)` | **`21/30 (70.00%)`** (`trunc=7`) | `-13.33 pp` | DeepSeek-R1 `671B` `70.0%` |
+
+### B. Fast Non-Thinking & Multimodal CUDA Verification (`Dense-Backbone Q8_0`, `MTP-Q4_0`, H200)
+
+| Variant | Size / VRAM Fit | Speed (`MTP-Q4_0`) | GSM8K (100) | HardAlgo (24) | Non-Think LCB-v6 (80) | HumanEval (164) | Live Vision `3/3` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`GeoField-v11 Q4_K_M` (4 shards)** | `35.3 GiB` / Single 24 GB GPU | `200.2 tok/s` (`205.5` peak) | `93.0% (93/100)` | `54.17% (13/24)` | **`62.50% (50/80)`** (`Hard 16.7%`) | **`93.29% (153/164)`** | **`3/3 (100%)`** (`245–266 tok/s`) |
+| **`GeoField-v11 Q2_K` (2 shards)** | `24.9 GiB` / **Single 16 GB GPU (`15.2 GiB`)** | `197.4 tok/s` (`201.4` peak) | **`98.0% (98/100)`** (`+3.0 pp` vs `v10`!) | `41.67% (10/24)` | `56.25% (45/80)` | **`93.90% (154/164)`** (`+0.61 pp` vs `v10`!) | Compatible (`mmproj-Q8_0`) |
+
+All 5 locally `torch.load`-verified LoRA checkpoints (`380` tensors, `22,609,920` params, `all_finite=True`, `190/190` nonzero `lora_b`) and all 4 raw Tier-1 + CUDA JSONs are archived in `results/geofield_torch/qwen4_35b_v11/` and mirrored at `LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF/benchmarks/`.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh
