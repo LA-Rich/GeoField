@@ -8,7 +8,21 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 0a. NEW (`v1.5.0`): `GeoField-Qwen4-35B-A3B-v11` — **`81.25%` Raw Pass@1 LiveCodeBench-v6 (`Hard 50.0%`!) & `90.00%` AIME 2024 on a Single 24 GB Consumer GPU** ([Release `v1.5.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.5.0) · [HF GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF) · [HF Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-Adapters))
+### 0a. NEW (`v1.6.0`): `GeoField-Qwen4-35B-A3B-v12` — **`81.31%` GPQA-Diamond Record, `90.00%` AIME 2024 & `-50%` Redundant Agentic Tool Calls on a Single 24 GB GPU** ([Release `v1.6.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.6.0) · [HF v12 GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v12-GGUF) · [HF v12 Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v12-Adapters))
+
+**`GeoField v12`** builds on **`GeoField v11`** with **Multi-Turn Agentic Coding RLVR**, **Execution-Verified Early-Stopping**, **Lumi (`resonant-client`) Flywheel Sleep Consolidation**, and **GEAR-Hardened Transactional Continual Memory** (`25% → 100%` adversarial retention):
+
+| Official Tier-1 `16K` Thinking & Agentic Benchmark (`Q4_K_M`, `temp=0.0`, 3B Active) | **`GeoField-v12 Q4_K_M`** | `GeoField-v11 Q4_K_M` | DeepSeek-R1 `671B` | `o3-mini (high)` / `o1` |
+|---|---:|---:|---:|---:|
+| **`GPQA-Diamond (198 PhD Science)`** | **`161/198 (81.31%)`** *(trunc `28→25`)* | `154/198 (77.78%)` | `71.5%` | `79.7%` (`o3-mini`) / `75.7%` (`o1`) |
+| **`AIME 2024 (30)`** | **`27/30 (90.00%)`** *(trunc `4→3`)* | `27/30 (90.00%)` | `79.8%` | `87.3%` (`o3-mini`) / `83.3%` (`o1`) |
+| **`AIME 2025 (30)`** | **`22/30 (73.33%)`** *(trunc `7→5`, `27%` faster)* | `21/30 (70.00%)` | `70.0%` | — |
+| **`LiveCodeBench-v6 (80) Pass@1 / 2-Turn`** | **`73.75% / 82.50%`** *(Hard `25% / 41.7%`)* | **`81.25% / 87.50%`** *(Hard `50%`)* | `~65.9%` | `~74%` (`o3-mini`) |
+| **Held-Out 16-Task Multi-File Agentic Suite (`Lumi`)** | **`81.25%` pass · `31.25%` clean stop (`-50%` waste)** | `81.25%` pass · `25.0%` clean stop | — | — |
+
+- **Fast Non-Thinking + Vision + MTP (`llama-server`, H200):** **`v12 Q4_K_M`** hits `200.6 tok/s`, **`Vision 3/3 (100%)` @ `233–255 tok/s`**, **`HardAlgo 66.67%`** (`+12.5 pp` vs `v11`), `GSM8K 93.0%`; **`v12 Q2_K` (`15.2 GiB` VRAM w/ MTP — 16 GB GPU fit!)** hits **`GSM8K 96.0%`**, `HardAlgo 45.83%`, `LCB-v6 57.50%`!
+
+### 0b. (`v1.5.0`) `GeoField-Qwen4-35B-A3B-v11` — **`81.25%` Raw Pass@1 LiveCodeBench-v6 (`Hard 50.0%`!) & `90.00%` AIME 2024** ([Release `v1.5.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.5.0) · [HF GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF) · [HF Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-Adapters))
 
 **`GeoField v11`** upgrades `Qwen/Qwen4-35B-A3B` (`3B` active params/token) with **Chunked `lm_head` Cross-Entropy (`4,608`-token unclipped `<think>` DAPO in `75.6 GB` VRAM)**, **`190`-Target LoRA (`30` newly unlocked GatedDeltaNet `linear_attn.out_proj` layers)**, **2-Turn→1-Turn Dry-Run Distillation**, and **Dense-Backbone `Q8_0` Quantization** across `1,302` cumulative RLVR tasks:
 

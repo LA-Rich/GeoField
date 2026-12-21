@@ -1,0 +1,71 @@
+{
+  "tag": "geofield_v12_q4km_denseq8_mtp_vision",
+  "speed": {
+    "mean_decode_tok_s": 200.62,
+    "peak_decode_tok_s": 201.54,
+    "mean_prefill_tok_s": 77.1,
+    "runs": [
+      201.02,
+      199.29,
+      201.54
+    ]
+  },
+  "vision_3": {
+    "passed": 3,
+    "total": 3,
+    "pct": 100.0,
+    "details": [
+      {
+        "id": "ocr_invoice",
+        "pass": true,
+        "tok_s": 255.03,
+        "reply": "Based on the invoice image:\n\n- **GPU Compute**: 14 hours \u00d7 $3 = **$42**\n- **Storage Fee**: **$19**\n\n**Total Cost** = $42 + $19 = **$61**\n\n**Code shown at the bottom**: **GEO-7741**\n\n\u2705 Final Answer:\n**Total Cost: $61**\n**"
+      },
+      {
+        "id": "shapes_count",
+        "pass": true,
+        "tok_s": 165.3,
+        "reply": "Based on the image, there are:\n\n*   **4** red circles\n*   **3** blue squares"
+      },
+      {
+        "id": "bar_chart",
+        "pass": true,
+        "tok_s": 233.53,
+        "reply": "Based on the bar chart provided:\n\n- **Q2** had the highest units sold.\n- Its exact numeric value is **80**."
+      }
+    ]
+  },
+  "gsm8k_100": {
+    "passed": 93,
+    "total": 100,
+    "pct": 93.0,
+    "wall_s": 62.7,
+    "avg_tokens": 178.9
+  },
+  "hard_algo_24": {
+    "passed": 16,
+    "total": 24,
+    "pct": 66.67,
+    "wall_s": 26.0,
+    "avg_tokens": 342.5
+  },
+  "livecodebench_v6_80": {
+    "passed": 49,
+    "total": 80,
+    "pct": 61.25,
+    "wall_s": 92.0,
+    "avg_tokens": 277.2,
+    "by_diff": {
+      "easy": "38/43 (88.4%)",
+      "hard": "1/12 (8.3%)",
+      "medium": "10/25 (40.0%)"
+    }
+  },
+  "humaneval_164": {
+    "passed": 152,
+    "total": 164,
+    "pct": 92.68,
+    "wall_s": 116.6,
+    "avg_tokens": 189.4
+  }
+}

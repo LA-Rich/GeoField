@@ -1,0 +1,61 @@
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "warm_start_lora": "/workspace/geofield_qwen4_v11/qwen4_v11_rlvr_lora.pt",
+  "rounds": 3,
+  "total_updates": 52,
+  "elapsed_s": 5598.6,
+  "v11_baseline_agentic16": {
+    "tag": "geofield_v11_baseline_agentic16",
+    "total": 16,
+    "passed": 13,
+    "pass_pct": 81.25,
+    "clean_stops": 4,
+    "clean_stop_pct": 25.0,
+    "mean_stopping_reward": 0.225,
+    "total_post_pass_calls": 6,
+    "avg_turns": 6.0,
+    "avg_output_tokens": 654.2,
+    "wall_s": 44.7
+  },
+  "v12_final_agentic16": {
+    "tag": "geofield_v12_final_agentic16",
+    "total": 16,
+    "passed": 13,
+    "pass_pct": 81.25,
+    "clean_stops": 5,
+    "clean_stop_pct": 31.25,
+    "mean_stopping_reward": 0.2937,
+    "total_post_pass_calls": 3,
+    "avg_turns": 5.81,
+    "avg_output_tokens": 709.2,
+    "wall_s": 52.4
+  },
+  "round_summaries": [
+    {
+      "round": 2,
+      "groups": 27,
+      "agentic_groups": 19,
+      "math_groups": 4,
+      "lcb_groups": 4,
+      "updates": 27,
+      "trunc": 16,
+      "post_pass_seen": 63,
+      "rollout_s": 850.8,
+      "train_s": 2015.6,
+      "kl_end": 0.0271
+    },
+    {
+      "round": 3,
+      "groups": 25,
+      "agentic_groups": 20,
+      "math_groups": 3,
+      "lcb_groups": 2,
+      "updates": 25,
+      "trunc": 18,
+      "post_pass_seen": 60,
+      "rollout_s": 783.7,
+      "train_s": 1885.2,
+      "kl_end": 0.031
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "experiment_a": {
+    "experiment": "A_GEAR_Transactional_Probation_And_Doubt_Veto",
+    "total_facts": 32,
+    "mid_outage_retention": {
+      "vanilla": "0/32 (0.0%)",
+      "gear_hardened": "5/32 (15.6%)"
+    },
+    "post_repair_with_reversals": {
+      "vanilla": "2/32 (6.2%)",
+      "gear_hardened": "2/32 (6.2%)"
+    },
+    "off_topic_false_positives": {
+      "vanilla": "0/20",
+      "gear_hardened": "0/20"
+    },
+    "gear_stats": {
+      "writes_seen": 72,
+      "committed": 32,
+      "staged_probation": 10,
+      "blocked_by_doubt": 22,
+      "promoted_from_probation": 8,
+      "rolled_back_probation": 2
+    },
+    "final_auto_extractor_doubt": 0
+  },
+  "experiment_b": {
+    "baseline_unconstrained": {
+      "passed": 0,
+      "total": 5,
+      "pct": 0.0,
+      "avg_tokens": 2800.0,
+      "total_wall_s": 186.7,
+      "details": [
+        {
+          "id": "aime24_62",
+          "pass": false,
+          "got": "",
+          "exp": "371",
+          "tokens": 2800,
+          "wall_s": 39.7,
+          "finish": "length"
+        },
+        {
+          "id": "aime24_63",
+          "pass": false,
+          "got": "",
+          "exp": "385",
+          "tokens": 2800,
+          "wall_s": 40.07,
+          "finish": "length"
+        },
+        {
+          "id": "aime24_81",
+          "pass": false,
+          "got": "",
+          "exp": "315",
+          "tokens": 2800,
+          "wall_s": 38.37,
+          "finish": "length"
+        },
+        {
+          "id": "aime25_P1_9",
+          "pass": false,
+          "got": "",
+          "exp": "62",
+          "tokens": 2800,
+          "wall_s": 31.5,
+          "finish": "length"
+        },
+        {
+          "id": "aime25_P1_10",
+          "pass": false,
+          "got": "",
+          "exp": "81",
+          "tokens": 2800,
+          "wall_s": 37.1,
+          "finish": "length"
+        }
+      ]
+    },
+    "gear_budget_forced": {
+      "passed": 0,
+      "total": 5,
+      "pct": 0.0,
+      "avg_tokens": 3008.4,
+      "total_wall_s": 362.9,
+      "details": [
+        {
+          "id": "aime24_62",
+          "pass": false,
+          "got": "3",
+          "exp": "371",
+          "tokens": 3056,
+          "wall_s": 71.14,
+          "forced_closed": true
+        },
+        {
+          "id": "aime24_63",
+          "pass": false,
+          "got": "100",
+          "exp": "385",
+          "tokens": 2818,
+          "wall_s": 165.01,
+          "forced_closed": true
+        },
+        {
+          "id": "aime24_81",
+          "pass": false,
+          "got": "60",
+          "exp": "315",
+          "tokens": 3056,
+          "wall_s": 44.64,
+          "forced_closed": true
+        },
+        {
+          "id": "aime25_P1_9",
+          "pass": false,
+          "got": "1",
+          "exp": "62",
+          "tokens": 3056,
+          "wall_s": 38.69,
+          "forced_closed": true
+        },
+        {
+          "id": "aime25_P1_10",
+          "pass": false,
+          "got": "3",
+          "exp": "81",
+          "tokens": 3056,
+          "wall_s": 43.43,
+          "forced_closed": true
+        }
+      ]
+    },
+    "gear_parallel_r1": {
+      "passed": 0,
+      "total": 5,
+      "pct": 0.0,
+      "avg_tokens": 5121.6,
+      "total_wall_s": 421.6,
+      "details": [
+        {
+          "id": "aime24_62",
+          "pass": false,
+          "got": "4",
+          "exp": "371",
+          "tokens": 5312,
+          "wall_s": 123.19,
+          "verifier_skipped": true,
+          "branches": [
+            "4",
+            "4"
+          ]
+        },
+        {
+          "id": "aime24_63",
+          "pass": false,
+          "got": "120",
+          "exp": "385",
+          "tokens": 4836,
+          "wall_s": 66.76,
+          "verifier_skipped": true,
+          "branches": [
+            "120",
+            "120"
+          ]
+        },
+        {
+          "id": "aime24_81",
+          "pass": false,
+          "got": "180",
+          "exp": "315",
+          "tokens": 4836,
+          "wall_s": 77.44,
+          "verifier_skipped": true,
+          "branches": [
+            "180",
+            "180"
+          ]
+        },
+        {
+          "id": "aime25_P1_9",
+          "pass": false,
+          "got": "3",
+          "exp": "62",
+          "tokens": 5312,
+          "wall_s": 75.93,
+          "verifier_skipped": true,
+          "branches": [
+            "3",
+            "3"
+          ]
+        },
+        {
+          "id": "aime25_P1_10",
+          "pass": false,
+          "got": "354",
+          "exp": "81",
+          "tokens": 5312,
+          "wall_s": 78.23,
+          "verifier_skipped": true,
+          "branches": [
+            "354",
+            "354"
+          ]
+        }
+      ]
+    }
+  }
+}

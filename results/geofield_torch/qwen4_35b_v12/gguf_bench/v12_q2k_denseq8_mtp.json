@@ -1,0 +1,46 @@
+{
+  "tag": "geofield_v12_q2k_denseq8_mtp",
+  "speed": {
+    "mean_decode_tok_s": 174.54,
+    "peak_decode_tok_s": 178.95,
+    "mean_prefill_tok_s": 71.5,
+    "runs": [
+      174.1,
+      178.95,
+      170.58
+    ]
+  },
+  "gsm8k_100": {
+    "passed": 96,
+    "total": 100,
+    "pct": 96.0,
+    "wall_s": 61.5,
+    "avg_tokens": 140.2
+  },
+  "hard_algo_24": {
+    "passed": 11,
+    "total": 24,
+    "pct": 45.83,
+    "wall_s": 27.1,
+    "avg_tokens": 357.5
+  },
+  "livecodebench_v6_80": {
+    "passed": 46,
+    "total": 80,
+    "pct": 57.5,
+    "wall_s": 96.2,
+    "avg_tokens": 290.1,
+    "by_diff": {
+      "easy": "35/43 (81.4%)",
+      "hard": "0/12 (0.0%)",
+      "medium": "11/25 (44.0%)"
+    }
+  },
+  "humaneval_164": {
+    "passed": 152,
+    "total": 164,
+    "pct": 92.68,
+    "wall_s": 132.8,
+    "avg_tokens": 211.6
+  }
+}

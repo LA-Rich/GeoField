@@ -1,0 +1,661 @@
+{
+  "tag": "geofield_v12_q4km_think_16k",
+  "thinking": true,
+  "max_tokens": 16384,
+  "temperature": 0.0,
+  "aime_2024": {
+    "passed": 27,
+    "total": 30,
+    "pct": 90.0,
+    "avg_tokens": 4879.5,
+    "truncated": 3,
+    "mean_tok_s": 69.7,
+    "wall_s": 321.9,
+    "details": [
+      {
+        "id": "aime24_60",
+        "pass": true,
+        "got": 204,
+        "exp": 204,
+        "pred_tok": 562,
+        "think_chars": 282,
+        "pred_tok_s": 72.63,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_61",
+        "pass": true,
+        "got": 113,
+        "exp": 113,
+        "pred_tok": 7737,
+        "think_chars": 16312,
+        "pred_tok_s": 65.8,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_62",
+        "pass": false,
+        "got": 4,
+        "exp": 371,
+        "pred_tok": 16236,
+        "think_chars": 36164,
+        "pred_tok_s": 62.62,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime24_63",
+        "pass": false,
+        "got": null,
+        "exp": 385,
+        "pred_tok": 16229,
+        "think_chars": 40805,
+        "pred_tok_s": 61.74,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime24_64",
+        "pass": true,
+        "got": 110,
+        "exp": 110,
+        "pred_tok": 11606,
+        "think_chars": 15650,
+        "pred_tok_s": 74.24,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_65",
+        "pass": true,
+        "got": 104,
+        "exp": 104,
+        "pred_tok": 1959,
+        "think_chars": 2169,
+        "pred_tok_s": 69.37,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_66",
+        "pass": true,
+        "got": 721,
+        "exp": 721,
+        "pred_tok": 1904,
+        "think_chars": 2890,
+        "pred_tok_s": 65.22,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_67",
+        "pass": true,
+        "got": 25,
+        "exp": 25,
+        "pred_tok": 812,
+        "think_chars": 708,
+        "pred_tok_s": 71.48,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_68",
+        "pass": true,
+        "got": 809,
+        "exp": 809,
+        "pred_tok": 1259,
+        "think_chars": 1101,
+        "pred_tok_s": 68.25,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_69",
+        "pass": true,
+        "got": 116,
+        "exp": 116,
+        "pred_tok": 525,
+        "think_chars": 358,
+        "pred_tok_s": 66.77,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_70",
+        "pass": true,
+        "got": 104,
+        "exp": 104,
+        "pred_tok": 1852,
+        "think_chars": 2435,
+        "pred_tok_s": 77.94,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_71",
+        "pass": true,
+        "got": 294,
+        "exp": 294,
+        "pred_tok": 14324,
+        "think_chars": 40926,
+        "pred_tok_s": 60.85,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_72",
+        "pass": true,
+        "got": 540,
+        "exp": 540,
+        "pred_tok": 690,
+        "think_chars": 366,
+        "pred_tok_s": 91.63,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_73",
+        "pass": true,
+        "got": 197,
+        "exp": 197,
+        "pred_tok": 6396,
+        "think_chars": 18179,
+        "pred_tok_s": 65.13,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_74",
+        "pass": true,
+        "got": 480,
+        "exp": 480,
+        "pred_tok": 1585,
+        "think_chars": 1940,
+        "pred_tok_s": 84.35,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_75",
+        "pass": true,
+        "got": 73,
+        "exp": 73,
+        "pred_tok": 3779,
+        "think_chars": 8974,
+        "pred_tok_s": 76.26,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_76",
+        "pass": true,
+        "got": 468,
+        "exp": 468,
+        "pred_tok": 3462,
+        "think_chars": 6063,
+        "pred_tok_s": 67.13,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_77",
+        "pass": true,
+        "got": 601,
+        "exp": 601,
+        "pred_tok": 2499,
+        "think_chars": 3261,
+        "pred_tok_s": 68.91,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_78",
+        "pass": true,
+        "got": 23,
+        "exp": 23,
+        "pred_tok": 5637,
+        "think_chars": 13469,
+        "pred_tok_s": 60.83,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_79",
+        "pass": true,
+        "got": 321,
+        "exp": 321,
+        "pred_tok": 1034,
+        "think_chars": 810,
+        "pred_tok_s": 70.28,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_80",
+        "pass": true,
+        "got": 211,
+        "exp": 211,
+        "pred_tok": 3520,
+        "think_chars": 5982,
+        "pred_tok_s": 65.04,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_81",
+        "pass": false,
+        "got": 8,
+        "exp": 315,
+        "pred_tok": 16133,
+        "think_chars": 39320,
+        "pred_tok_s": 85.59,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime24_82",
+        "pass": true,
+        "got": 236,
+        "exp": 236,
+        "pred_tok": 2293,
+        "think_chars": 3574,
+        "pred_tok_s": 69.95,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_83",
+        "pass": true,
+        "got": 45,
+        "exp": 45,
+        "pred_tok": 4513,
+        "think_chars": 11081,
+        "pred_tok_s": 59.78,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_84",
+        "pass": true,
+        "got": 33,
+        "exp": 33,
+        "pred_tok": 788,
+        "think_chars": 570,
+        "pred_tok_s": 91.98,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_85",
+        "pass": true,
+        "got": 80,
+        "exp": 80,
+        "pred_tok": 5767,
+        "think_chars": 12212,
+        "pred_tok_s": 59.62,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_86",
+        "pass": true,
+        "got": 55,
+        "exp": 55,
+        "pred_tok": 909,
+        "think_chars": 893,
+        "pred_tok_s": 68.01,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_87",
+        "pass": true,
+        "got": 699,
+        "exp": 699,
+        "pred_tok": 5426,
+        "think_chars": 9279,
+        "pred_tok_s": 67.04,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_88",
+        "pass": true,
+        "got": 127,
+        "exp": 127,
+        "pred_tok": 3282,
+        "think_chars": 9261,
+        "pred_tok_s": 61.2,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime24_89",
+        "pass": true,
+        "got": 902,
+        "exp": 902,
+        "pred_tok": 3666,
+        "think_chars": 9149,
+        "pred_tok_s": 61.33,
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "aime_2025": {
+    "passed": 22,
+    "total": 30,
+    "pct": 73.33,
+    "avg_tokens": 5369.1,
+    "truncated": 5,
+    "mean_tok_s": 77.8,
+    "wall_s": 325.9,
+    "details": [
+      {
+        "id": "aime25_P1_1",
+        "pass": true,
+        "got": 70,
+        "exp": 70,
+        "pred_tok": 528,
+        "think_chars": 314,
+        "pred_tok_s": 90.09,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_2",
+        "pass": true,
+        "got": 588,
+        "exp": 588,
+        "pred_tok": 4877,
+        "think_chars": 8042,
+        "pred_tok_s": 80.88,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_3",
+        "pass": true,
+        "got": 16,
+        "exp": 16,
+        "pred_tok": 611,
+        "think_chars": 465,
+        "pred_tok_s": 88.45,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_4",
+        "pass": true,
+        "got": 117,
+        "exp": 117,
+        "pred_tok": 951,
+        "think_chars": 903,
+        "pred_tok_s": 83.87,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_5",
+        "pass": true,
+        "got": 279,
+        "exp": 279,
+        "pred_tok": 2502,
+        "think_chars": 3990,
+        "pred_tok_s": 78.16,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_6",
+        "pass": true,
+        "got": 504,
+        "exp": 504,
+        "pred_tok": 651,
+        "think_chars": 529,
+        "pred_tok_s": 81.55,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_7",
+        "pass": false,
+        "got": 41,
+        "exp": 821,
+        "pred_tok": 3184,
+        "think_chars": 7925,
+        "pred_tok_s": 69.9,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_8",
+        "pass": true,
+        "got": 77,
+        "exp": 77,
+        "pred_tok": 1553,
+        "think_chars": 1875,
+        "pred_tok_s": 86.57,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_9",
+        "pass": false,
+        "got": 10,
+        "exp": 62,
+        "pred_tok": 16212,
+        "think_chars": 26939,
+        "pred_tok_s": 74.71,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime25_P1_10",
+        "pass": true,
+        "got": 81,
+        "exp": 81,
+        "pred_tok": 14137,
+        "think_chars": 29767,
+        "pred_tok_s": 68.08,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_11",
+        "pass": true,
+        "got": 259,
+        "exp": 259,
+        "pred_tok": 4860,
+        "think_chars": 8317,
+        "pred_tok_s": 76.65,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_12",
+        "pass": true,
+        "got": 510,
+        "exp": 510,
+        "pred_tok": 3960,
+        "think_chars": 7142,
+        "pred_tok_s": 77.01,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P1_13",
+        "pass": false,
+        "got": 5,
+        "exp": 204,
+        "pred_tok": 16232,
+        "think_chars": 49338,
+        "pred_tok_s": 63.3,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime25_P1_14",
+        "pass": false,
+        "got": 24,
+        "exp": 60,
+        "pred_tok": 16187,
+        "think_chars": 27726,
+        "pred_tok_s": 73.79,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime25_P1_15",
+        "pass": false,
+        "got": 3,
+        "exp": 735,
+        "pred_tok": 16245,
+        "think_chars": 34024,
+        "pred_tok_s": 68.76,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime25_P2_1",
+        "pass": true,
+        "got": 468,
+        "exp": 468,
+        "pred_tok": 792,
+        "think_chars": 542,
+        "pred_tok_s": 67.16,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_2",
+        "pass": true,
+        "got": 49,
+        "exp": 49,
+        "pred_tok": 792,
+        "think_chars": 513,
+        "pred_tok_s": 70.0,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_3",
+        "pass": true,
+        "got": 82,
+        "exp": 82,
+        "pred_tok": 4719,
+        "think_chars": 9101,
+        "pred_tok_s": 68.63,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_4",
+        "pass": true,
+        "got": 106,
+        "exp": 106,
+        "pred_tok": 931,
+        "think_chars": 729,
+        "pred_tok_s": 86.69,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_5",
+        "pass": true,
+        "got": 336,
+        "exp": 336,
+        "pred_tok": 4738,
+        "think_chars": 7133,
+        "pred_tok_s": 73.34,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_6",
+        "pass": false,
+        "got": 5849,
+        "exp": 293,
+        "pred_tok": 1881,
+        "think_chars": 2603,
+        "pred_tok_s": 74.18,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_7",
+        "pass": true,
+        "got": 237,
+        "exp": 237,
+        "pred_tok": 910,
+        "think_chars": 614,
+        "pred_tok_s": 69.87,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_8",
+        "pass": true,
+        "got": 610,
+        "exp": 610,
+        "pred_tok": 6010,
+        "think_chars": 10998,
+        "pred_tok_s": 64.54,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_9",
+        "pass": false,
+        "got": 150,
+        "exp": 149,
+        "pred_tok": 924,
+        "think_chars": 833,
+        "pred_tok_s": 78.82,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_10",
+        "pass": false,
+        "got": 381,
+        "exp": 907,
+        "pred_tok": 688,
+        "think_chars": 968,
+        "pred_tok_s": 73.79,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_11",
+        "pass": true,
+        "got": 113,
+        "exp": 113,
+        "pred_tok": 1805,
+        "think_chars": 2992,
+        "pred_tok_s": 75.66,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_12",
+        "pass": true,
+        "got": 19,
+        "exp": 19,
+        "pred_tok": 1838,
+        "think_chars": 1950,
+        "pred_tok_s": 89.59,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_13",
+        "pass": true,
+        "got": 248,
+        "exp": 248,
+        "pred_tok": 16182,
+        "think_chars": 30338,
+        "pred_tok_s": 107.63,
+        "finish_reason": "length"
+      },
+      {
+        "id": "aime25_P2_14",
+        "pass": true,
+        "got": 104,
+        "exp": 104,
+        "pred_tok": 8019,
+        "think_chars": 11728,
+        "pred_tok_s": 76.28,
+        "finish_reason": "stop"
+      },
+      {
+        "id": "aime25_P2_15",
+        "pass": true,
+        "got": 240,
+        "exp": 240,
+        "pred_tok": 8155,
+        "think_chars": 13426,
+        "pred_tok_s": 97.34,
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "aime_combined_60": {
+    "passed": 49,
+    "total": 60,
+    "pct": 81.67
+  },
+  "gpqa_diamond": {
+    "passed": 161,
+    "total": 198,
+    "pct": 81.31,
+    "avg_tokens": 3156.6,
+    "truncated": 25,
+    "mean_tok_s": 58.9,
+    "wall_s": 1358.9
+  },
+  "livecodebench_v6": {
+    "total": 80,
+    "pass1": 59,
+    "pass1_pct": 73.75,
+    "pass1_by_diff": {
+      "easy": "38/43 (88.4%)",
+      "hard": "3/12 (25.0%)",
+      "medium": "18/25 (72.0%)"
+    },
+    "pass2": 66,
+    "pass2_pct": 82.5,
+    "pass2_by_diff": {
+      "easy": "41/43 (95.3%)",
+      "hard": "5/12 (41.7%)",
+      "medium": "20/25 (80.0%)"
+    },
+    "avg_tokens": 3195.1,
+    "wall_s": 1126.5
+  }
+}
