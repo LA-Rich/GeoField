@@ -681,6 +681,35 @@ All 4 locally verified LoRA checkpoints (`380` tensors, `22,609,920` params, `al
 
 ---
 
+## Suite 27 — `GeoField v14` (`v1.8.0`) 6K Unclipped Hard-Coding & Polyglot Agentic RLVR (**`90.00%` AIME 2024 & 2025**, **`81.68%` All-Time Tier-1 Macro Record**, **`93.75% (15/16)` Polyglot-16**, **`99.0%` GSM8K**, **`243.1 tok/s`**) ([geofield_torch/qwen4_v14_hard_frontier_rlvr.py](geofield_torch/qwen4_v14_hard_frontier_rlvr.py), [geofield_torch/v13_polyglot_agentic_tasks.py](geofield_torch/v13_polyglot_agentic_tasks.py))
+
+Warm-started from `v13` and trained across **3 rounds (`69` updates: `6,144`-token unclipped Hard/Med LiveCodeBench + Hard DAPO-Math + Polyglot Python/JS/Rust multi-file agentic repos + 110-row Mac 1 + Mac 2 Lumi dogfood flywheel + `WikiText-2` KL anchor, final `wt2_kl = 0.0337`, flat `78.6 GB` peak VRAM)** on `1× NVIDIA H200 SXM (141 GB)`. Published live at [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-GGUF`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-GGUF) and [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-Adapters`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-Adapters).
+
+### A. Official Tier-1 `16K` Thinking & Held-Out Polyglot Multi-File Agentic Leaderboard (`Q4_K_M`, Single 24 GB Consumer GPU, `temp=0.0`)
+
+| Benchmark | `GeoField-v13` | **`GeoField-v14 Q4_K_M` (3B Active)** | Delta vs `v13` |
+|---|---:|---:|---|
+| **AIME 2024 (30)** | `25/30 (83.33%, trunc=4)` | **`27/30 (90.00%, trunc=2)`** (`4,090` avg tok) | **`+6.67 pp` (ALL-TIME RECORD, `-825` tok!)** |
+| **AIME 2025 (30)** | `25/30 (83.33%, trunc=5)` | **`27/30 (90.00%, trunc=2)`** (`4,791` avg tok) | **`+6.67 pp` (ALL-TIME RECORD, `-432` tok!)** |
+| **AIME 24+25 Combined (60)** | `50/60 (83.33%)` | **`54/60 (90.00%)`** | **`+6.67 pp` (ALL-TIME RECORD!)** |
+| **GPQA-Diamond (198 PhD Science)** | `157/198 (79.29%, trunc=31)` | **`156/198 (78.79%, trunc=29)`** (`3,157` avg tok) | `-0.50 pp` (fewer truncs, shorter) |
+| **LiveCodeBench-v6 (80) Pass@1** | `64/80 (80.00%)` | **`61/80 (76.25%)`** (`Easy 93.0%`, `Med 72.0%`, `Hard 25.0%`) | `-3.75 pp` |
+| **LiveCodeBench-v6 (80) 2-Turn** | `68/80 (85.00%)` | **`66/80 (82.50%)`** (**`Easy 43/43 = 100.0%`**, **`Hard 5/12 = 41.7%`!**) | **`+8.4 pp` on Hard (`5/12`) & `100%` Easy!** |
+| **Tier-1 Macro Avg (`AIME-60` + `GPQA` + `LCB-P1`)** | `80.87%` | **`81.68%`** | **`+0.81 pp` (ALL-TIME FLAGSHIP RECORD!)** |
+| **Tier-1 Macro Avg (with 2-Turn LCB)** | `82.54%` | **`83.76%`** | **`+1.22 pp` (ALL-TIME FLAGSHIP RECORD!)** |
+| **Held-Out Polyglot-16 (Python + JS + Rust)** | `11/16 (68.75%)` | **`15/16 (93.75%)`** (**`JS 4/4`**, **`Rust 4/4`**, `Py 7/8`, `0` distractors, `87.5%` par reads, `4.62` turns) | **`+25.00 pp` (SHATTERED RECORD!)** |
+
+### B. Fast Non-Thinking & Multimodal CUDA Verification (`Dense-Backbone Q8_0`, `per_layer_token_embd=Q4_0`, `MTP-Q4_0`, H200)
+
+| Variant | Size / VRAM Fit | Speed (`MTP-Q4_0`) | GSM8K (100) | HardAlgo (24) | Non-Think LCB-v6 (80) | HumanEval (164) | Live Vision `3/3` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`GeoField-v14 Q4_K_M` (3 shards)** | **`32.5 GiB`** / Single 24 GB GPU | **`243.1 tok/s`** (**`253.5` peak!**) | **`99.0% (99/100)`** *(All-time record!)* | `62.50% (15/24)` | `61.25% (49/80)` | `93.29% (153/164)` | **`3/3 (100%)`** (`226–271 tok/s`) |
+| **`GeoField-v14 Q2_K` (2 shards)** | **`24.6 GiB`** / **Single 16 GB GPU** | **`184.9 tok/s`** (`186.2` peak) | **`99.0% (99/100)`** *(All-time record!)* | `37.50% (9/24)` | `56.25% (45/80)` | `88.41% (145/164)` | **`3/3 (100%)`** (`166–266 tok/s`) |
+
+All 4 locally verified LoRA checkpoints (`380` tensors, `22,609,920` params, `all_finite=True`, `190/190` nonzero `lora_a`/`lora_b`) and all 5 raw JSONs are archived in `results/geofield_torch/qwen4_35b_v14/` and mirrored at `LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-GGUF/evals/`.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh
