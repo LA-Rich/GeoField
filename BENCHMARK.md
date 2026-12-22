@@ -710,6 +710,25 @@ All 4 locally verified LoRA checkpoints (`380` tensors, `22,609,920` params, `al
 
 ---
 
+## Suite 28 — `GeoField × Kimi-K3.1-Pro-336E` (`v1.9.0`) Single-GPU Frozen-`E8RM13` RLVR (**`93.75% (15/16)` Polyglot-16**, **`+12.50 pp`** over `2.8T`-Origin Baseline, **`8/8` Python**, **`4/4` Rust**, **`3/4` JS**, **`249 MiB` `--lora` GGUF**) ([geofield_torch/e8rm13_ops.py](geofield_torch/e8rm13_ops.py), [geofield_torch/kimi_336e_geofield_lora.py](geofield_torch/kimi_336e_geofield_lora.py), [geofield_torch/kimi_336e_stage_b3_rlvr.py](geofield_torch/kimi_336e_stage_b3_rlvr.py))
+
+First end-to-end RLVR training directly over native compressed **`E8RM13` (1.6875 bpw) / `E8G2` / `Q4_0` / `Q8_0`** GGUF shards of a **93-layer, 336-expert, `2.8T`-origin MoE (`Kimi-K3.1-Pro-E8RM13-Coder-336E`, `222.8 GiB`)** on a **single NVIDIA B300 (`288 GB` HBM3e)**:
+
+- **Engine & Exact Parity**: Keeps all dense-spine and routed-expert weights in native GGUF `uint8` bytes on `cuda:0` (`226.4 GB` load in `55.0s`, `262.0 GB` peak training VRAM, zero OOM), using midpoint-shifted `bmm` chunkwise `KDA` (`10.3×` speedup, `5.22e-8` vs sequential) and 3-`bmm` active-expert-only `E8RM13` `LatentMoE` (`70×` backward speedup). Live parity vs `GeoTier-E8G2` `llama-server`: **`srv_top1 = 414 == pt_top1 = 414` (`top1_match: true`)**.
+- **Stage B2 ("Carve-and-Heal", 48 steps) + Stage B3 (`GeoField-Kimi-v1` Multi-Turn DAPO-RLVR)**: Trains `645` dense-spine LoRA targets (`r=16`, `alpha=32.0`, `130,436,096` params) with `0.5×` B2 warm-start pull-back and frozen-base `WT2` KL anchor (`kl=0.0478–0.0767`), exporting a standard **`248.88 MiB` (`260.97 MB`) `llama-server --lora` GGUF** (`arch="kimi-k31"`).
+- **Published Live**: [`LuminaryAnalytics/GeoField-Kimi-K3.1-Pro-336E-GeoField-v1-LoRA`](https://huggingface.co/LuminaryAnalytics/GeoField-Kimi-K3.1-Pro-336E-GeoField-v1-LoRA).
+
+| Model / Checkpoint (`llama-server`, `Kimi-336E v2`, `temp=0.0`) | Polyglot-16 Total | Clean Stops | Python | JavaScript | Rust | Parallel Reads | Distractors | Post-Pass Waste | Avg Turns |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`Kimi-336E v2` Baseline (`p=1.0`, no LoRA)** | `13/16 (81.25%)` | — | `7/8` | `2/4` | `4/4` | — | `0` | `0` | — |
+| **Stage B2 ("Carve-and-Heal" SFT only)** | `12/16 (75.00%)` | `12/16` | `6/8` | `3/4` | `3/4` | `100.0%` | `0` | `0` | `3.88` |
+| **`GeoField-Kimi-v1` (`249 MiB` `--lora` GGUF)** | **`15/16 (93.75%)`** | **`15/16`** | **`8/8 (100%)`** | **`3/4 (75%)`** | **`4/4 (100%)`** | **`100.0%`** | **`0`** | **`0`** | **`4.50`** |
+
+- **`+12.50 pp` total gain** over frozen `Kimi-336E v2`: **`8/8 (100%)` Python** (solved `py_eval_env_parser` that baseline missed), **`4/4 (100%)` Rust** (all 4 solved cleanly in exactly `4` turns, `rew=1.0`), **`3/4 (75%)` JavaScript** (`+25.0 pp`, solved `js_eval_dep_graph` in `4` turns), **`100.0%` parallel reads**, and zero arithmetic drift (`49 - 35 + 1 = 15.`).
+- Also landed **`GEAR_STRATEGY` repeat-fault adaptive voting** (`get_source_stats()`, `resolve_votes()`) in [lumi_geofield/memory_gate.py](lumi_geofield/memory_gate.py) (`30/30` tests passing) after auditing 14 new `DUAL_*`/`GEAR_*` research notes.
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh

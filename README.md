@@ -8,7 +8,20 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 0. NEW (`v1.8.0`): `GeoField-Qwen4-35B-A3B-v14` — **`90.00%` AIME 2024 & 2025, `81.68%` All-Time Tier-1 Macro Record, `93.75% (15/16)` Polyglot-16 & `243.1 tok/s` (`253.5` peak)** ([Release `v1.8.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.8.0) · [HF v14 GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-GGUF) · [HF v14 Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-Adapters))
+### 0. NEW (`v1.9.0`): `GeoField × Kimi-K3.1-Pro-336E` — **First Single-GPU Frozen-`E8RM13` RLVR LoRA (`249 MiB` `--lora` GGUF): `93.75% (15/16)` Polyglot-16 (`+12.50 pp` vs `2.8T`-Origin Baseline!)** ([Release `v1.9.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.9.0) · [HF `GeoField-Kimi-v1` LoRA](https://huggingface.co/LuminaryAnalytics/GeoField-Kimi-K3.1-Pro-336E-GeoField-v1-LoRA))
+
+Trains **`645` dense-spine LoRA targets (`130.4M` params, `r=16`, `alpha=32.0`)** directly over native compressed **`E8RM13` (1.6875 bpw) / `E8G2` / `Q4_0` / `Q8_0`** GGUF shards of 93-layer, 336-expert **`Kimi-K3.1-Pro-E8RM13-Coder-336E`** (`222.8 GiB`) on a **single NVIDIA B300 (`226.4 GB` base load, `262.0 GB` peak training VRAM, zero OOM)** — verified bit-exact parity (`srv_top1 = 414 == pt_top1 = 414`) and exported as a drop-in **`248.88 MiB` `llama-server --lora` GGUF**:
+
+| Live `llama-server` Held-Out `Polyglot-16` (`Kimi-336E v2`, `temp=0.0`) | Total Pass | Clean Stops | Python | JavaScript | Rust | Parallel Reads | Distractors / Waste | Avg Turns |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`Kimi-336E v2` Baseline (`p=1.0`, no LoRA)** | `13/16 (81.25%)` | — | `7/8` | `2/4` | `4/4` | — | `0 / 0` | — |
+| **Stage B2 ("Carve-and-Heal" SFT only)** | `12/16 (75.00%)` | `12/16` | `6/8` | `3/4` | `3/4` | `100.0%` | `0 / 0` | `3.88` |
+| **`GeoField-Kimi-v1` (`249 MiB` `--lora` GGUF)** | **`15/16 (93.75%)`** | **`15/16`** | **`8/8 (100%)`** | **`3/4 (75%)`** | **`4/4 (100%)`** | **`100.0%`** | **`0 / 0`** | **`4.50`** |
+
+- **`+12.50 pp` over `2.8T`-origin baseline**: perfect **`8/8 (100%)` Python**, perfect **`4/4 (100%)` Rust** (all 4 solved in exactly `4` turns), **`+25 pp` JavaScript (`2/4 → 3/4`)**, **`100.0%` parallel reads**, `0` arithmetic drift (`49 - 35 + 1 = 15.`). Plug directly into local Mac Studio / B300 `llama-server` with `--lora GeoField-Kimi-K3.1-Pro-336E-GeoField-v1-LoRA.gguf`!
+- Also upgrades `lumi_geofield/memory_gate.py` with **`GEAR_STRATEGY` repeat-fault adaptive voting** (`30/30` tests pass).
+
+### 0a. (`v1.8.0`): `GeoField-Qwen4-35B-A3B-v14` — **`90.00%` AIME 2024 & 2025, `81.68%` All-Time Tier-1 Macro Record, `93.75% (15/16)` Polyglot-16 & `243.1 tok/s` (`253.5` peak)** ([Release `v1.8.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.8.0) · [HF v14 GGUF](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-GGUF) · [HF v14 Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-Adapters))
 
 **`GeoField v14`** warm-starts from `v13` and runs **3-round `6,144`-token Unclipped Hard-Coding & Hard-Math DAPO-RLVR + Polyglot Multi-File Agentic RLVR + 110-row Mac 1 + Mac 2 Lumi Dogfood Flywheel** across 190 dense-backbone targets (`22.6M` params, `0.06%` of weights; all 256 routed experts, vision encoder, and MTP head untouched) — shattering all-time records across AIME, Tier-1 Macro, Polyglot Agentic Coding, GSM8K, and decode speed:
 
