@@ -1515,5 +1515,131 @@ class TestMemoryExportImport(unittest.TestCase):
                 server_b.server_close()
 
 
+class TestTwoTierCascadeAndVoteEndpoint(unittest.TestCase):
+    def test_detect_repeat_tool_failures_and_reset(self):
+        from lumi_geofield.mlx_server import detect_repeat_tool_failures
+
+        msgs_fail2 = [
+            {"role": "user", "content": "Fix bug"},
+            {"role": "tool", "content": "AssertionError: expected 3 got 2 (exit code: 1)"},
+            {"role": "assistant", "content": "Trying again"},
+            {"role": "tool", "content": "FAILED tests/test_x.py::test_a - exit code: 1"},
+        ]
+        self.assertEqual(detect_repeat_tool_failures(msgs_fail2), 2)
+
+        msgs_recovered = [
+            *msgs_fail2,
+            {"role": "tool", "content": "5 passed in 0.42s (exit code: 0)"},
+        ]
+        self.assertEqual(detect_repeat_tool_failures(msgs_recovered), 0)
+
+    def test_two_tier_cascade_explicit_auto_escalate_fallback_and_vote(self):
+        fast_up = create_server(ServerConfig(backend="mock", model_id="geofield-qwen4-v15-fast", host="127.0.0.1", port=0))
+        front_up = create_server(ServerConfig(backend="mock", model_id="geofield-kimi-v1-336e", host="127.0.0.1", port=0))
+        f_port = fast_up.server_address[1]
+        k_port = front_up.server_address[1]
+        for srv in (fast_up, front_up):
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+        proxy = create_server(
+            ServerConfig(
+                backend="proxy",
+                upstream=f"http://127.0.0.1:{f_port}/v1",
+                pin_model="geofield-qwen4-v15-fast",
+                frontier_upstream=f"http://127.0.0.1:{k_port}/v1",
+                frontier_model="geofield-kimi-v1-336e",
+                escalate_after_failures=2,
+                host="127.0.0.1",
+                port=0,
+            )
+        )
+        p_port = proxy.server_address[1]
+        threading.Thread(target=proxy.serve_forever, daemon=True).start()
+        try:
+            base = f"http://127.0.0.1:{p_port}"
+
+            # 1. Normal turn -> Fast tier
+            code, hdrs, resp = _http_json(
+                "POST",
+                f"{base}/v1/chat/completions",
+                {"model": "auto", "messages": [{"role": "user", "content": "hello"}]},
+            )
+            self.assertEqual(code, 200)
+            self.assertEqual(resp["model"], "geofield-qwen4-v15-fast")
+            self.assertEqual(hdrs.get("X-GeoField-Routed-Tier"), "fast")
+
+            # 2. Explicit Frontier via model name -> Frontier tier
+            code, hdrs, resp = _http_json(
+                "POST",
+                f"{base}/v1/chat/completions",
+                {"model": "geofield-kimi-v1-336e", "messages": [{"role": "user", "content": "design architecture"}]},
+            )
+            self.assertEqual(code, 200)
+            self.assertEqual(resp["model"], "geofield-kimi-v1-336e")
+            self.assertEqual(hdrs.get("X-GeoField-Routed-Tier"), "frontier")
+            self.assertEqual(hdrs.get("X-GeoField-Escalation-Reason"), "explicit")
+
+            # 3. 2 consecutive failing tool observations -> GEAR_STRATEGY auto-escalation!
+            code, hdrs, resp = _http_json(
+                "POST",
+                f"{base}/v1/chat/completions",
+                {
+                    "model": "auto",
+                    "messages": [
+                        {"role": "user", "content": "fix rust build"},
+                        {"role": "tool", "content": "error[E0382]: borrow of moved value"},
+                        {"role": "assistant", "content": "retrying"},
+                        {"role": "tool", "content": "error[E0505]: cannot move out of borrowed"},
+                    ],
+                },
+            )
+            self.assertEqual(code, 200)
+            self.assertEqual(resp["model"], "geofield-kimi-v1-336e")
+            self.assertEqual(hdrs.get("X-GeoField-Routed-Tier"), "frontier")
+            self.assertEqual(hdrs.get("X-GeoField-Escalation-Reason"), "repeat_failure_2")
+
+            # 4. POST /geofield/vote uses GEAR_STRATEGY repeat-fault adaptive voting
+            _http_json("POST", f"{base}/geofield/outcome", {"source": "flaky_tool", "ok": False})
+            _http_json("POST", f"{base}/geofield/outcome", {"source": "flaky_tool", "ok": False})
+            _http_json("POST", f"{base}/geofield/outcome", {"source": "verified_test", "ok": True})
+            code, _, vres = _http_json(
+                "POST",
+                f"{base}/geofield/vote",
+                {
+                    "votes": [
+                        {"source": "flaky_tool", "value": "bad_patch"},
+                        {"source": "verified_test", "value": "good_patch"},
+                    ],
+                },
+            )
+            self.assertEqual(code, 200)
+            self.assertEqual(vres["winner"], "good_patch")
+
+            # 5. Frontier offline -> graceful fallback to Fast tier (zero crash!)
+            front_up.shutdown()
+            front_up.server_close()
+            code, hdrs, resp = _http_json(
+                "POST",
+                f"{base}/v1/chat/completions",
+                {"model": "geofield-kimi-v1-336e", "messages": [{"role": "user", "content": "fallback check"}]},
+            )
+            self.assertEqual(code, 200)
+            self.assertEqual(resp["model"], "geofield-qwen4-v15-fast")
+            self.assertEqual(hdrs.get("X-GeoField-Routed-Tier"), "fast")
+            self.assertEqual(hdrs.get("X-GeoField-Escalation-Reason"), "frontier_fallback")
+
+            # 6. /health reports cascade counters
+            code, _, h = _http_json("GET", f"{base}/health")
+            self.assertEqual(code, 200)
+            self.assertTrue(h["geofield_cascade"]["frontier_configured"])
+            self.assertEqual(h["geofield_cascade"]["auto_escalations"], 1)
+            self.assertEqual(h["geofield_cascade"]["frontier_fallbacks"], 1)
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+            fast_up.shutdown()
+            fast_up.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

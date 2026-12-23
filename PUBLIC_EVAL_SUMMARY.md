@@ -3,13 +3,14 @@
 **Date:** December 22, 2026  
 **Latest Releases:** `GeoField × Kimi-K3.1-Pro-336E v1` (`v1.9.0` — First Single-GPU Frozen-`E8RM13` RLVR LoRA for `2.8T`-Origin `Kimi-336E`, `93.75%` Polyglot-16) + `GeoField v14` (`v1.8.0` — Flagship 3B-Active Unified Tier-1 & Polyglot Agentic) + `GeoField v13` (`v1.7.0`) + `GeoField v12` (`v1.6.0` — Peak GPQA) + `GeoField v11` (`v1.5.0` — Peak Single-Shot LCB-v6)  
 **Published Repositories:**
+- **NEW (`v1.10.0`) `GeoField-v15` & `v15-Convex` Adapters (`16/16 = 100.0%` PERFECT Polyglot-16 in `4.00` avg turns, `80.81%` GPQA-Diamond, `86.25%` 2-Turn LCB-v6 / `Hard 50%`, `90.5 MB` `--lora-scaled` GGUF over `v14`):** https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v15-Adapters
 - **NEW (`v1.9.0`) `GeoField-Kimi-v1` `249 MiB` `llama-server --lora` GGUF (`15/16 = 93.75%` Polyglot-16, `+12.50 pp` vs `2.8T`-Origin Baseline, `8/8` Python, `4/4` Rust, `3/4` JS):** https://huggingface.co/LuminaryAnalytics/GeoField-Kimi-K3.1-Pro-336E-GeoField-v1-LoRA
 - **v14 GGUF Models (`81.68%` All-Time Tier-1 Macro Record, `90.00%` AIME 24 & 25 Record, `93.75%` Polyglot-16, `243.1 tok/s`, Vision + MTP):** https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-GGUF
 - **v14 LoRA Adapters (`190` targets incl. `30` GatedDeltaNet `ssm_out`, `22.6M` params):** https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v14-Adapters
 - **v13 GGUF Models (`80.87%` Tier-1 Macro, `80.00% / 85.00%` LCB-v6):** https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v13-GGUF
 - **v12 GGUF Models (`81.31%` Peak GPQA-Diamond):** https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v12-GGUF
 - **v11 GGUF Models (`81.25%` Peak Single-Shot LiveCodeBench-v6 / `Hard 50.0%`):** https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v11-GGUF
-- **GitHub Source, `llama.cpp` Patch, Frozen-`E8RM13` Engine & Benchmarks (`v1.9.0`):** https://github.com/LA-Rich/GeoField
+- **GitHub Source, Self-Improvement Flywheel, `llama.cpp` Patch, Frozen-`E8RM13` Engine & Benchmarks (`v1.10.0`):** https://github.com/LA-Rich/GeoField
 
 ---
 

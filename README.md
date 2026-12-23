@@ -8,7 +8,17 @@ GeoField replaces quadratic Transformer KV caches with **Exact-$O(d)$ Paired Ort
 
 ## Headline Results (Verified on Public Benchmarks)
 
-### 0. NEW (`v1.9.0`): `GeoField × Kimi-K3.1-Pro-336E` — **First Single-GPU Frozen-`E8RM13` RLVR LoRA (`249 MiB` `--lora` GGUF): `93.75% (15/16)` Polyglot-16 (`+12.50 pp` vs `2.8T`-Origin Baseline!)** ([Release `v1.9.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.9.0) · [HF `GeoField-Kimi-v1` LoRA](https://huggingface.co/LuminaryAnalytics/GeoField-Kimi-K3.1-Pro-336E-GeoField-v1-LoRA))
+### 0. NEW (`v1.10.0`): Stage B4 Closed-Loop Self-Improvement (`GeoField-Kimi-v1` → `GeoField-Qwen4-v15` & `v15-Convex`) — **FIRST PERFECT `16/16 (100.0%)` Polyglot-16 (`4.00` avg turns!)**, **`80.81%` GPQA-Diamond**, **`86.25%` 2-Turn LCB-v6 (`Hard 50%`)** & **2-Tier Lumi Cascade** ([Release `v1.10.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.10.0) · [HF `v15` Adapters](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v15-Adapters) · [`SELF_IMPROVEMENT_LOOP.md`](SELF_IMPROVEMENT_LOOP.md))
+
+Closes the execution-verified **`2.8T`-origin → `3B`-active** local self-improvement flywheel: harvests `100%`-verified leak-free trajectories from our `GeoField-Kimi-v1` (`336E`) teacher into **`GeoField-Qwen4-v15`** (`90.5 MB` `--lora-scaled` delta GGUF over `v14`), and ships a 2-Tier Fast (`Qwen4`) + Frontier (`Kimi-v1`) Smart Cascade with `GEAR_STRATEGY` repeat-failure auto-escalation in Lumi:
+
+| `Q4_K_M` (`16K` Thinking, `temp=0.0`, 3B Active) | AIME 24+25 (60) | GPQA-Diamond (198) | LCB-v6 (80) P1 / 2-Turn | Tier-1 Macro P1 / 2T | Held-Out Polyglot-16 |
+|---|---:|---:|---:|---:|---|
+| **`GeoField-v14` (All-Time Macro Record)** | **`90.00% (54/60)`** | `78.79% (156/198)` | `76.25% / 82.50%` | **`81.68% / 83.76%`** | `15/16 (93.75%)` |
+| **`GeoField-v15-Convex` (`--lora-scaled :0.5`)** | `85.00% (51/60)` | **`80.81% (160/198)`** | `73.75% / 81.25%` | `79.85% / 82.35%` | **`16/16 (100.0% PERFECT! 4.00 turns!)`** |
+| **`GeoField-v15` (`--lora-scaled :1.0`)** | `75.00% (45/60)` | `79.29% (157/198)` | **`77.50% / 86.25%`** (`Hard 50%`!) | `77.26% / 80.18%` | `14/16 (87.50%)` (`JS 4/4, RS 4/4`) |
+
+### 0a. (`v1.9.0`): `GeoField × Kimi-K3.1-Pro-336E` — **First Single-GPU Frozen-`E8RM13` RLVR LoRA (`249 MiB` `--lora` GGUF): `93.75% (15/16)` Polyglot-16 (`+12.50 pp` vs `2.8T`-Origin Baseline!)** ([Release `v1.9.0`](https://github.com/LA-Rich/GeoField/releases/tag/v1.9.0) · [HF `GeoField-Kimi-v1` LoRA](https://huggingface.co/LuminaryAnalytics/GeoField-Kimi-K3.1-Pro-336E-GeoField-v1-LoRA))
 
 Trains **`645` dense-spine LoRA targets (`130.4M` params, `r=16`, `alpha=32.0`)** directly over native compressed **`E8RM13` (1.6875 bpw) / `E8G2` / `Q4_0` / `Q8_0`** GGUF shards of 93-layer, 336-expert **`Kimi-K3.1-Pro-E8RM13-Coder-336E`** (`222.8 GiB`) on a **single NVIDIA B300 (`226.4 GB` base load, `262.0 GB` peak training VRAM, zero OOM)** — verified bit-exact parity (`srv_top1 = 414 == pt_top1 = 414`) and exported as a drop-in **`248.88 MiB` `llama-server --lora` GGUF**:
 

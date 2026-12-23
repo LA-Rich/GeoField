@@ -729,6 +729,20 @@ First end-to-end RLVR training directly over native compressed **`E8RM13` (1.687
 
 ---
 
+## Suite 29 — Stage B4 `GeoField-Qwen4-v15` & `v15-Convex` (`v1.10.0`) — **`2.8T`-Origin `GeoField-Kimi-v1` Cross-Distillation + 4-Stream `6K` RLVR**: **FIRST PERFECT `16/16 (100.0%)` Polyglot-16 (`4.00` avg turns!)**, **`80.81%` GPQA-Diamond (`+2.02 pp`)**, **`86.25%` 2-Turn LCB-v6 (`Hard 50.0%`)** ([geofield_torch/kimi_b4_teacher_harvest.py](geofield_torch/kimi_b4_teacher_harvest.py), [geofield_torch/qwen4_v15_kimi_distill_rlvr.py](geofield_torch/qwen4_v15_kimi_distill_rlvr.py), [SELF_IMPROVEMENT_LOOP.md](SELF_IMPROVEMENT_LOOP.md))
+
+Warm-started from `GeoField v14`, consolidated `16` 100%-verified leak-free `2.8T`-origin `GeoField-Kimi-v1` teacher trajectories in Stage 0 (`loss=0.2243`, `wt2_kl=0.0285`), then ran 3 rounds (`83` updates, `wt2_kl=0.0391`, flat `78.8 GB` VRAM) of `6,144`-token unclipped **4-Stream DAPO-RLVR** (Hard/Med LCB v5 + SuperGPQA Graduate Science + DAPO-Math-17k + Polyglot train). Published live at [`LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v15-Adapters`](https://huggingface.co/LuminaryAnalytics/GeoField-Qwen4-35B-A3B-v15-Adapters).
+
+| Checkpoint (`Q4_K_M`, `16K` Thinking, `temp=0.0`, 3B Active) | AIME 24+25 (60) | GPQA-Diamond (198) | LCB-v6 (80) Pass@1 / 2-Turn | Tier-1 Macro P1 / 2T | Held-Out Polyglot-16 |
+|---|---:|---:|---:|---:|---|
+| **`GeoField-v14` (Flagship Macro Record)** | **`90.00% (54/60)`** | `78.79% (156/198)` | `76.25% / 82.50%` | **`81.68% / 83.76%`** | `15/16 (93.75%)` |
+| **`GeoField-v15-Convex` (`--lora-scaled :0.5` over `v14`)** | `85.00% (51/60)` | **`80.81% (160/198)`** (`+2.02 pp`!) | `73.75% / 81.25%` | `79.85% / 82.35%` | **`16/16 (100.0% PERFECT!)`** (`Py 8/8, JS 4/4, RS 4/4, 100% par, 0 waste, 4.00 turns in 49.6s!`) |
+| **`GeoField-v15` (`--lora-scaled :1.0` over `v14`)** | `75.00% (45/60)` | `79.29% (157/198)` | **`77.50% / 86.25%`** (`Easy 100%, Med 80%, Hard 50%`!) | `77.26% / 80.18%` | `14/16 (87.50%)` (`JS 4/4, RS 4/4, 0 waste`) |
+
+- **Lumi 2-Tier Cascade & Harness (`v1.10.0`):** Promoted `geofield-kimi-v1-336e` (`quality_rank=100`) to default 1-click Frontier Flagship in Lumi GeoTier (`21/21` pytest pass) and added `--frontier-upstream` + `GEAR_STRATEGY` repeat-failure auto-escalation (`detect_repeat_tool_failures`) + `POST /geofield/vote` in [lumi_geofield/mlx_server.py](lumi_geofield/mlx_server.py) (`32/32` tests passing).
+
+---
+
 ## Reproducing Every Benchmark
 
 ```sh
